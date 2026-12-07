@@ -309,6 +309,54 @@ function clearProfile(): void {
   delete process.env.OPENCODE_CONFIG_CONTENT
 }
 
+/**
+ * Collaborators applyProfileDecision needs, injectable so the suite can
+ * drive the mode-independent profile policy (TC-006) without process.env
+ * or the filesystem.
+ */
+export interface ProfileDecisionSeam {
+  /** Resolve a profile by name; null when no directory holds it. */
+  load: (profileName: string, args: CliArgs) => Profile | null
+  /** Apply a loaded profile's config_override to the environment. */
+  apply: (profile: Profile) => void
+  /** Clear any previously applied profile from the environment. */
+  clear: () => void
+}
+
+const defaultProfileDecisionSeam: ProfileDecisionSeam = {
+  load: loadProfile,
+  apply: applyProfile,
+  clear: clearProfile,
+}
+
+/**
+ * Mode-independent profile decision (FR-008, FR-010): one profile name
+ * resolves to one server config whether it runs alone or inside a
+ * --profiles matrix. A loaded profile is always applied — even one whose
+ * config_override is empty overwrites OPENCODE_CONFIG_CONTENT with "{}" —
+ * and a missing profile clears the variable so ambient config never
+ * leaks into a run.
+ *
+ * Extracted from main() so the policy is testable (TC-006); both the
+ * single-profile and matrix paths route through this one function.
+ *
+ * @returns The loaded profile (null when missing) so callers can read
+ *          record_agents without a second lookup.
+ */
+export function applyProfileDecision(
+  profileName: string,
+  args: CliArgs,
+  seam: ProfileDecisionSeam = defaultProfileDecisionSeam,
+): Profile | null {
+  const profile = seam.load(profileName, args)
+  if (profile) {
+    seam.apply(profile)
+  } else {
+    seam.clear()
+  }
+  return profile
+}
+
 // ── Fixture execution ────────────────────────────────────────
 
 /**
@@ -1007,15 +1055,13 @@ async function main(): Promise<void> {
   // variable so ambient config never leaks into a run.
   let singleProfile: Profile | null = null
   if (args.profiles.length === 0) {
-    singleProfile = loadProfile(args.profile, args)
+    singleProfile = applyProfileDecision(args.profile, args)
     if (singleProfile) {
       log(`Loaded profile: ${args.profile} — ${singleProfile.description}`)
-      applyProfile(singleProfile)
     } else {
       log(
         `Warning: Profile '${args.profile}' not found, using default config`,
       )
-      clearProfile()
     }
   }
 
@@ -1028,13 +1074,11 @@ async function main(): Promise<void> {
     // Load and apply profile for this iteration
     let profile = singleProfile
     if (args.profiles.length > 0) {
-      profile = loadProfile(profileName, args)
+      profile = applyProfileDecision(profileName, args)
       if (profile) {
         log(`\n── Profile: ${profileName} — ${profile.description} ──`)
-        applyProfile(profile)
       } else {
         log(`\n── Profile: ${profileName} (not found, using default) ──`)
-        clearProfile()
       }
     }
 

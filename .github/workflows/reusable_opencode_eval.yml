@@ -1,22 +1,25 @@
 # Reusable workflow for running opencode eval against fixtures.
 #
 # Consumer repos call this via workflow_call, providing fixture path,
-# baseline, model, and GCP credentials. The workflow handles all setup
-# (bun, opencode, GCP auth) and produces artifacts.
+# baseline, model, and their opencode config. The workflow handles all
+# setup (bun, opencode, the model provider) and produces artifacts.
+#
+# Models run on EnMaaS. Only the EnMaaS API key is taken from the
+# opencode config: the workflow writes its own provider config, so the
+# caller's permissions, plugins or model can't change the runtime under
+# test (as unbound-force/unbound-force's .eval does).
 #
 # Usage in consumer repo:
 #   jobs:
 #     eval:
-#       uses: unbound-force/eval-infra/.github/workflows/reusable_opencode_eval.yml@main
+#       uses: unbound-force/eval-infra/.github/workflows/reusable_opencode_eval.yml@<sha>
 #       permissions:
 #         contents: read
-#         id-token: write
 #         pull-requests: write   # post-comment; without it the run won't start
 #       with:
 #         fixture-path: .eval/fixtures
 #       secrets:
-#         gcp_project_id: ${{ secrets.GCP_PROJECT_ID }}
-#         gcp_workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+#         opencode_config: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
 
 name: Reusable OpenCode Eval
 
@@ -38,9 +41,9 @@ on:
         default: '1.18.11'
         type: string
       model:
-        description: 'Model identifier for eval runs'
+        description: 'Model for eval runs, as enmaas/<model id>'
         required: false
-        default: 'google-vertex-anthropic/claude-opus-4-6@default'
+        default: 'enmaas/rits/zai-org/glm-5-3'
         type: string
       timeout-minutes:
         description: 'Job timeout in minutes'
@@ -66,9 +69,11 @@ on:
         description: 'Total input+output tokens'
         value: ${{ jobs.eval.outputs.total-tokens }}
     secrets:
-      gcp_project_id:
-        required: true
-      gcp_workload_identity_provider:
+      opencode_config:
+        description: >-
+          An opencode JSON config with an EnMaaS provider (baseURL on
+          api.enmaas.devshift.net) whose options.apiKey is a literal key,
+          such as the org secret OPENCODE_CONFIG_CONTENT. Only the key is used.
         required: true
 
 jobs:
@@ -78,17 +83,11 @@ jobs:
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read
-      id-token: write
     outputs:
       status: ${{ steps.run.outputs.status }}
       composite-score: ${{ steps.run.outputs.composite-score }}
       total-cost: ${{ steps.run.outputs.total-cost }}
       total-tokens: ${{ steps.run.outputs.total-tokens }}
-    env:
-      CLAUDE_CODE_USE_VERTEX: "1"
-      CLOUD_ML_REGION: "global"
-      VERTEX_LOCATION: "global"
-      ANTHROPIC_VERTEX_PROJECT_ID: ${{ secrets.gcp_project_id }}
     steps:
       - name: Checkout calling repo
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -105,14 +104,55 @@ jobs:
             driver
             profiles
 
-      - name: Authenticate to Google Cloud (WIF)
-        id: auth
-        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
-        with:
-          project_id: ${{ secrets.gcp_project_id }}
-          workload_identity_provider: ${{ secrets.gcp_workload_identity_provider }}
-
-      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
+      # The SDK starts `opencode serve` with OPENCODE_CONFIG_CONTENT set to
+      # "{}", so the provider goes in the global config file. Only the key
+      # comes from the caller's config, through the environment.
+      - name: Configure the EnMaaS provider
+        env:
+          CALLER_CONFIG: ${{ secrets.opencode_config }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          enmaas='[(.provider // {}) | to_entries[] | .value
+                   | select((.options.baseURL // "") | test("enmaas"; "i"))]'
+          if ! count="$(printf '%s' "$CALLER_CONFIG" | jq "$enmaas | length" 2>/dev/null)"; then
+            echo "::error::opencode_config is not an opencode JSON config"
+            exit 1
+          fi
+          if [ "$count" -eq 0 ]; then
+            echo "::error::opencode_config has no provider whose baseURL is the EnMaaS endpoint"
+            exit 1
+          fi
+          key="$(printf '%s' "$CALLER_CONFIG" | jq -r "$enmaas | .[0].options.apiKey // \"\"")"
+          case "$key" in
+            '' | '{env:'* | '{file:'*)
+              echo "::error::the EnMaaS provider in opencode_config needs a literal options.apiKey"
+              exit 1
+              ;;
+          esac
+          echo "::add-mask::$key"
+          echo "ENMAAS_KEY=$key" >> "$GITHUB_ENV"
+          case "$MODEL" in
+            enmaas/?*) ;;
+            *)
+              echo "::error::model must be enmaas/<model id>, got: $MODEL"
+              exit 1
+              ;;
+          esac
+          mkdir -p "$HOME/.config/opencode"
+          jq -n --arg model "$MODEL" '{
+            "$schema": "https://opencode.ai/config.json",
+            model: $model,
+            small_model: $model,
+            provider: {enmaas: {
+              npm: "@ai-sdk/openai-compatible",
+              name: "EnMaaS",
+              options: {baseURL: "https://api.enmaas.devshift.net/v1", apiKey: "{env:ENMAAS_KEY}"},
+              models: {($model | ltrimstr("enmaas/")): {
+                name: ($model | ltrimstr("enmaas/")),
+                limit: {context: 262144, output: 65536}
+              }}
+            }}
+          }' > "$HOME/.config/opencode/opencode.json"
 
       - name: Install bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0

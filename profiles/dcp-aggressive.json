@@ -1,7 +1,7 @@
 {
   "description": "+DCP (nudgeForce: strong, maxContextLimit: 60000)",
   "config_override": {
-    "model": "google-vertex-anthropic/claude-opus-4-6@default",
+    "model": "enmaas/rits/zai-org/glm-5-3",
     "plugin": ["@angdrew/opencode-hashline-plugin", "@tarquinen/opencode-dcp"]
   }
 }

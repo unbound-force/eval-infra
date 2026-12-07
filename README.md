@@ -91,11 +91,9 @@ jobs:
     uses: unbound-force/eval-infra/.github/workflows/reusable_opencode_eval.yml@4e68a2f110644949f5f16841d18a02a38f9bf2c6 # pinned — update deliberately
     permissions:
       contents: read
-      id-token: write # Google Cloud sign-in
       pull-requests: write # the results comment
     secrets:
-      gcp_project_id: ${{ secrets.GCP_PROJECT_ID }}
-      gcp_workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      opencode_config: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
     with:
       fixture-path: .eval/fixtures
       baseline-path: .eval/baseline.json
@@ -105,8 +103,8 @@ The workflow posts the summary as a comment on the pull request, uploads
 `runs.db` and the summary as the `eval-results` artifact, and returns `status`,
 `composite-score`, `total-cost` and `total-tokens` as outputs.
 
-The `uses:` ref is pinned to a full commit SHA on purpose: this job mints an
-OIDC token and posts PR comments, so you should know exactly which workflow
+The `uses:` ref is pinned to a full commit SHA on purpose: this job holds your
+model key and posts PR comments, so you should know exactly which workflow
 version you are running. To pick up changes, re-resolve `main`
 (`git ls-remote https://github.com/unbound-force/eval-infra.git main`) and
 review the diff before moving the pin.
@@ -120,14 +118,16 @@ that checkout is tracked as follow-up work.
 | ------------------ | ------------------------------------------------- | ------------------------------------------------------------------- |
 | `fixture-path`     | (required)                                        | Fixture directory, relative to your repository.                     |
 | `baseline-path`    | none                                              | `baseline.json` to compare against.                                 |
-| `model`            | `google-vertex-anthropic/claude-opus-4-6@default` | Model the sessions run on.                                          |
+| `model`            | `enmaas/rits/zai-org/glm-5-3`                     | Model the sessions run on, as `enmaas/<model id>`.                  |
 | `profile`          | `baseline`                                        | Config profile from [`profiles/`](profiles).                        |
 | `opencode-version` | `1.18.11`                                         | OpenCode version. Keep it at the driver's SDK version (`bun.lock`). |
 | `timeout-minutes`  | `60`                                              | Job timeout.                                                        |
 
-The models run on Vertex AI, so the workflow signs in to Google Cloud with
-Workload Identity Federation. Set the `GCP_PROJECT_ID` and
-`GCP_WORKLOAD_IDENTITY_PROVIDER` secrets in your repository.
+The models run on EnMaaS. Pass an opencode JSON config with an EnMaaS provider
+as the `opencode_config` secret, such as the org secret
+`OPENCODE_CONFIG_CONTENT`. The workflow takes only that provider's literal
+`options.apiKey` and writes its own provider config, so the config's
+permissions, plugins and model don't change the runtime under test.
 
 ### 3. Record a baseline
 
@@ -137,8 +137,10 @@ pull requests are compared against it.
 
 ## Run it locally
 
-You need bun, the OpenCode CLI at the driver's SDK version, and access to the
-model you run (for Vertex AI, `gcloud auth application-default login`).
+You need bun, the OpenCode CLI at the driver's SDK version, and an opencode
+config with an EnMaaS provider and the model you run, in
+`~/.config/opencode/opencode.json` (or under `$XDG_CONFIG_HOME`). The driver's
+server ignores `OPENCODE_CONFIG_CONTENT`.
 
 ```bash
 npm install -g opencode-ai@1.18.11

@@ -33,8 +33,8 @@ jobs:
       contents: read
 
   # A PR from a fork (gh-hud agents push to jflowers/uf-eval-infra) or
-  # from Dependabot gets no secrets, so the eval can't authenticate to GCP
-  # and would only fail. It runs on same-repo PRs, pushes to main, the
+  # from Dependabot gets no secrets, so the eval has no model key and
+  # would only fail. It runs on same-repo PRs, pushes to main, the
   # schedule and by hand. "CI OK" (ci.yml) stays the required check.
   eval:
     needs: scope
@@ -49,11 +49,9 @@ jobs:
     # post-comment needs pull-requests: write to comment on the PR.
     permissions:
       contents: read
-      id-token: write
       pull-requests: write
     secrets:
-      gcp_project_id: ${{ secrets.GCP_PROJECT_ID }}
-      gcp_workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+      opencode_config: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
     with:
       fixture-path: .eval/fixtures
       # Match driver/'s @opencode-ai/sdk (bun.lock): the SDK reads the server's

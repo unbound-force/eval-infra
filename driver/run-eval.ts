@@ -10,7 +10,7 @@
  *
  * Usage:
  *   bun run-eval.ts --fixtures ../.eval/fixtures \
- *     --model google-vertex-anthropic/claude-opus-4-6@default \
+ *     --model enmaas/rits/zai-org/glm-5-3 \
  *     --repo jflowers/eval-infra \
  *     --output ../eval-out
  */
@@ -137,7 +137,7 @@ function parseArgs(argv: string[]): CliArgs {
   const args: CliArgs = {
     fixtures: ".eval/fixtures",
     baseline: "",
-    model: "google-vertex-anthropic/claude-opus-4-6@default",
+    model: "enmaas/rits/zai-org/glm-5-3",
     profile: "baseline",
     profiles: [],
     repo: "",

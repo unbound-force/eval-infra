@@ -90,12 +90,12 @@ jobs:
       total-tokens: ${{ steps.run.outputs.total-tokens }}
     steps:
       - name: Checkout calling repo
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # In eval-infra's own runs, check out the commit under test, so a PR's
       # self test runs that PR's driver; other repos get eval-infra's main.
       - name: Checkout eval-infra (sparse — driver/ + profiles/ only)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: unbound-force/eval-infra
           ref: ${{ github.repository == 'unbound-force/eval-infra' && github.sha || '' }}

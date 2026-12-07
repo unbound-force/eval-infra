@@ -83,3 +83,14 @@ test("mean", () => {
   expect(mean([])).toBeNull()
   expect(mean([1, 2])).toBe(1.5)
 })
+
+describe("identical_across_reps", () => {
+  test("true only with two or more valid runs sharing one round-one digest", () => {
+    const same = (rep: number, over: Partial<RunScore> = {}) => r(rep, {}, { round_one_digest: "d1", ...over })
+    expect(aggregate([same(1), same(2), same(3)], seeded).identical_across_reps).toBe(true)
+    expect(aggregate([same(1), same(2, { round_one_digest: "d2" })], seeded).identical_across_reps).toBe(false)
+    expect(aggregate([same(1)], seeded).identical_across_reps).toBe(false)
+    expect(aggregate([same(1), same(2, { validity: "excluded:no-trajectory", round_one_digest: "d9" })], seeded).identical_across_reps).toBe(false)
+    expect(aggregate([r(1, {}), r(2, {})], seeded).identical_across_reps).toBe(false)
+  })
+})

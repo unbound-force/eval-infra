@@ -47,6 +47,27 @@ Round findings come from each depth-0 `dispatch_review_runs` call's
 metadata, which carries the complete consolidated list; the
 `consolidate_dispatch` summary is cut to 15 findings.
 
+```bash
+cd driver && bun run score --in OUT --out OUT/scores --baseline B1 --baseline B2 --baseline B3   # adds a comparison
+```
+
+`--baseline` takes score directories of earlier scheduled runs. The
+last `--window` (default 3) by `produced_at` are pooled per scenario
+and subject: a planted defect's hits, or a clean scenario's false
+blocks, of `--baseline-variant` (default `baseline`). Every variant
+of the run is compared with that pool, at a rate clamped to `--clamp`
+(default `0.05,0.95`): a defect is flagged when P(X <= k) is below
+`--alpha` (default 0.05), false blocks when P(X >= k) is. With a
+perfect baseline and 3 runs, 2/3 is not flagged and 1/3 is.
+
+A profile may hold `record_agents`, a regex over agent names: each
+run then stores the matching agents' resolved settings (temperature,
+model, prompt hash, ...) and each matching session's model in
+`run.json` `agent_settings`. `--profiles-dir DIR` is searched before
+`profiles/`. The report notes variants whose round-one findings were
+identical in every rep: their settings may not have reached the
+reviewers.
+
 ## Convention Packs
 
 This repository uses convention packs scaffolded by

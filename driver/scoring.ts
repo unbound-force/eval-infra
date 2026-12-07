@@ -7,6 +7,8 @@
  * to 15, so it is used only for the round's verdict.
  */
 
+import { createHash } from "node:crypto"
+
 import { SEVERITIES, type AnswerKey, type Severity } from "./answer-key.ts"
 import type { ToolCall, Trajectory } from "./trajectory.ts"
 
@@ -78,6 +80,12 @@ export interface RunScore {
   /** Clean scenarios: round one raised a CRITICAL or HIGH finding. */
   false_block?: boolean
   findings?: number
+  /**
+   * SHA-256 of round one's findings (severity, file, line, category,
+   * description), order-independent: equal digests across reps suggest
+   * the variant's settings did not reach the reviewers (R2).
+   */
+  round_one_digest?: string
   blocking_findings?: number
   failed_reviewer_runs?: number
   loop?: LoopScore
@@ -216,6 +224,7 @@ export function scoreRun(run: RunInput, key: AnswerKey): RunScore {
     unmatched,
     ...(key.kind === "clean" ? { false_block: blocking > 0 } : {}),
     findings: first.findings.length,
+    round_one_digest: findingsDigest(first.findings),
     blocking_findings: blocking,
     failed_reviewer_runs: first.runs_failed,
     loop: {
@@ -226,6 +235,14 @@ export function scoreRun(run: RunInput, key: AnswerKey): RunScore {
       source: "dispatch-metadata",
     },
   }
+}
+
+/** Order-independent digest of a round's findings. */
+export function findingsDigest(findings: Finding[]): string {
+  const lines = findings
+    .map((f) => JSON.stringify([String(f.severity ?? "").toUpperCase(), f.file ?? "", f.line ?? null, f.category ?? "", f.description ?? ""]))
+    .sort()
+  return createHash("sha256").update(lines.join("\n")).digest("hex")
 }
 
 // ── Helpers ──────────────────────────────────────────────────

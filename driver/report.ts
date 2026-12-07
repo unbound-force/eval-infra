@@ -5,6 +5,7 @@
 
 import type { AnswerKey } from "./answer-key.ts"
 import { aggregate, crossUnions, type CrossUnion, type VariantScore } from "./aggregate.ts"
+import type { Comparison } from "./compare.ts"
 import type { Finding, RunScore } from "./scoring.ts"
 
 // ── Types ────────────────────────────────────────────────────
@@ -18,6 +19,8 @@ export interface ScoreReport {
   runs: RunScore[]
   variants: VariantScore[]
   cross_union: CrossUnion[]
+  /** Present when the run was compared with a baseline (--baseline). */
+  comparison?: Comparison
 }
 
 export interface Provenance {
@@ -74,6 +77,16 @@ export function renderMarkdown(report: ScoreReport, keys: Map<string, AnswerKey>
     lines.push("")
   }
 
+  if (report.comparison) lines.push(...comparisonTable(report.comparison))
+
+  const identical = report.variants.filter((v) => v.identical_across_reps)
+  if (identical.length > 0) {
+    lines.push("## Identical across reps", "",
+      "These variants raised exactly the same round-one findings in every valid run. Check that their settings reached the reviewers before reading their rates.", "")
+    for (const v of identical) lines.push(`- ${v.variant} on ${v.scenario} (${v.runs_used} runs)`)
+    lines.push("")
+  }
+
   const unmatched = report.runs.filter((r) => (r.unmatched?.length ?? 0) > 0 && keys.get(r.scenario)?.kind === "seeded")
   if (unmatched.length > 0) {
     lines.push("## Unmatched round-one findings (seeded scenarios)", "",
@@ -114,6 +127,21 @@ function cleanTable(scenario: string, vs: VariantScore[]): string[] {
     "|---|---|---|---|---|---|---|"]
   for (const v of vs) {
     lines.push(`| ${v.variant} | ${v.runs_used} | ${pct(v.false_block_rate)} | ${num(v.findings_per_run)} | ${num(v.blocking_per_run)} | ${v.failed_reviewer_runs} | ${v.cost_usd.toFixed(2)} |`)
+  }
+  lines.push("")
+  return lines
+}
+
+function comparisonTable(c: Comparison): string[] {
+  const flagged = c.items.filter((i) => i.flag === "regression")
+  const lines = ["## Comparison with the baseline", "",
+    `Baseline: variant \`${c.baseline_variant}\` pooled over ${c.baselines.length} report(s) (window ${c.window}): ${c.baselines.map((b) => `${b.produced_at.slice(0, 10)} \`${short(b.git_sha)}\``).join(", ") || "none"}.`,
+    `A subject is flagged when the one-sided binomial probability of the branch's count, at the clamped baseline rate [${c.clamp.join(", ")}], is below ${c.alpha}: fewer hits for a defect, more false blocks for a clean scenario.`,
+    "", flagged.length > 0 ? `**${flagged.length} regression(s) flagged.**` : "No regression flagged.", ""]
+  if (c.items.length === 0) return [...lines, "Nothing to compare: no scenario and variant shared with the baseline.", ""]
+  lines.push("| Variant | Scenario | Subject | Baseline | Rate used | Branch | p | Flag |", "|---|---|---|---|---|---|---|---|")
+  for (const i of c.items) {
+    lines.push(`| ${i.variant} | ${i.scenario} | ${i.subject} | ${i.baseline_hits}/${i.baseline_runs} | ${pct(i.baseline_rate)} | ${i.branch_hits}/${i.branch_runs} | ${i.p_value < 0.001 ? i.p_value.toExponential(1) : i.p_value.toFixed(3)} | ${i.flag === "regression" ? "**regression**" : "none"} |`)
   }
   lines.push("")
   return lines

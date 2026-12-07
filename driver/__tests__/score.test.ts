@@ -199,3 +199,57 @@ test("scores.json matches the score-report schema's fields", () => {
   expect(schemaFieldProblems(report, schema)).toEqual([])
   expect(schemaFieldProblems({ ...report, extra: 1 }, schema)).toEqual(["$.extra: not in schema"])
 })
+
+describe("baseline comparison", () => {
+  test("parses the comparison options and rejects bad values", () => {
+    const d = tmp()
+    const a = parseScoreArgs(["--in", d, "--out", "o", "--baseline", d, "--baseline", d, "--window", "2", "--alpha", "0.1", "--clamp", "0.1,0.9", "--baseline-variant", "main"])
+    expect(a.baselines).toEqual([d, d])
+    expect(a.compare).toEqual({ window: 2, alpha: 0.1, clamp: [0.1, 0.9], baselineVariant: "main" })
+    expect(parseScoreArgs(["--in", d, "--out", "o"]).compare).toEqual({ window: 3, alpha: 0.05, clamp: [0.05, 0.95], baselineVariant: "baseline" })
+    expect(() => parseScoreArgs(["--in", d, "--out", "o", "--window", "0"])).toThrow("--window needs a positive integer")
+    expect(() => parseScoreArgs(["--in", d, "--out", "o", "--alpha", "1"])).toThrow("--alpha needs a number between 0 and 1")
+    for (const c of ["0.9,0.1", "0.1", "x,y", "0,2"]) expect(() => parseScoreArgs(["--in", d, "--out", "o", "--clamp", c])).toThrow("--clamp needs LO,HI")
+    expect(() => parseScoreArgs(["--in", d, "--out", "o", "--baseline", join(d, "nope")])).toThrow("no such directory")
+  })
+
+  test("an unchanged run compared with itself flags nothing; the report says so", () => {
+    const out = tmp()
+    for (const rep of [1, 2, 3]) storeRun(out, "baseline", "recall-seeded", rep, join(golden, "keys"))
+    const base = join(out, "base")
+    score(parseScoreArgs(["--in", out, "--out", base]), null, new Date("2026-11-01T00:00:00Z"))
+    const dest = join(out, "branch")
+    score(parseScoreArgs(["--in", out, "--out", dest, "--baseline", base]), null)
+    const report = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
+    expect(report.comparison.baselines).toEqual([{ produced_at: "2026-11-01T00:00:00.000Z", git_sha: "a".repeat(40) }])
+    expect(report.comparison.items.map((i: any) => i.subject)).toEqual(["S1", "S2", "S3", "S4", "S5"])
+    expect(report.comparison.items.every((i: any) => i.flag === "none")).toBe(true)
+    const md = readFileSync(join(dest, "report.md"), "utf-8")
+    expect(md).toContain("## Comparison with the baseline")
+    expect(md).toContain("No regression flagged.")
+    expect(md).toContain("| baseline | recall-seeded | S1 | 3/3 | 95% | 3/3 |")
+  })
+
+  test("a baseline directory without scores.json is invalid input", () => {
+    const err = spyOn(console, "error").mockImplementation(() => {})
+    try {
+      const out = tmp()
+      storeRun(out, "baseline", "recall-seeded", 1, join(golden, "keys"))
+      expect(main(["--in", out, "--out", join(out, "s"), "--baseline", tmp()])).toBe(2)
+      expect(err.mock.calls[0][0]).toContain("has no scores.json")
+    } finally {
+      err.mockRestore()
+    }
+  })
+})
+
+test("a report with a comparison matches the schema's fields", () => {
+  const out = tmp()
+  score(parseScoreArgs(["--in", join(golden, "recall-1"), "--import-legacy", "--fixtures", join(golden, "keys"), "--out", join(out, "base")]), null)
+  score(parseScoreArgs(["--in", join(golden, "recall-1"), "--import-legacy", "--fixtures", join(golden, "keys"), "--out", join(out, "b"), "--baseline", join(out, "base"), "--baseline-variant", "default-t0.1"]), null)
+  const report = JSON.parse(readFileSync(join(out, "b", "scores.json"), "utf-8"))
+  expect(report.comparison.items.length).toBeGreaterThan(0)
+  const schema = JSON.parse(readFileSync(join(import.meta.dir, "..", "schemas", "score-report.schema.json"), "utf-8"))
+  expect(schemaFieldProblems(report, schema)).toEqual([])
+  expect(report.variants.every((v: any) => typeof v.identical_across_reps === "boolean")).toBe(true)
+})

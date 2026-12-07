@@ -162,6 +162,8 @@ The results land in `eval-out/runs.db` and `eval-out/eval-summary.md`.
 | `--model <id>`                        | Model to run on.                                                                |
 | `--profile <name>`                    | Config profile from `profiles/` (default `baseline`).                           |
 | `--profiles <a,b>`                    | Run every fixture under each profile, to compare them.                          |
+| `--profiles-dir <dir>`                | Look for profiles here before `profiles/`, so a repository keeps its own.       |
+| `--reps <n>`, `--rep-index <k>`       | Run each fixture n times per profile, numbering reps from k (default 1, 1).     |
 | `--agent <name>`                      | Agent to run the commands as.                                                   |
 | `--answerer plugin`                   | Let a plugin inside OpenCode answer questions, not the scripted answers.        |
 | `--require-tools <a,b>`               | Fail unless the server offers these tools.                                      |

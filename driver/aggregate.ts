@@ -40,6 +40,12 @@ export interface VariantScore {
   rounds_per_run: number | null
   /** Valid runs whose loop did not finish. */
   incomplete_loops: number
+  /**
+   * True when at least two valid runs exist and every one raised the
+   * same round-one findings: the variant's settings may not have
+   * reached the reviewers (R2).
+   */
+  identical_across_reps: boolean
   cost_usd: number
   duration_s: number
 }
@@ -94,6 +100,7 @@ export function aggregate(runs: RunScore[], key: AnswerKey): VariantScore {
     failed_reviewer_runs: valid.reduce((n, r) => n + (r.failed_reviewer_runs ?? 0), 0),
     rounds_per_run: mean(valid.map((r) => r.loop?.rounds ?? 0)),
     incomplete_loops: valid.filter((r) => r.loop && !r.loop.complete).length,
+    identical_across_reps: valid.length >= 2 && valid.every((r) => r.round_one_digest !== undefined && r.round_one_digest === valid[0].round_one_digest),
     cost_usd: sorted.reduce((n, r) => n + r.cost_usd, 0),
     duration_s: sorted.reduce((n, r) => n + r.duration_s, 0),
   }

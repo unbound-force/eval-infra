@@ -7,6 +7,9 @@
  *
  * Each fixture runs --reps times per profile (default 1); every rep
  * writes OUT/<profile>/<fixture>/rep<K>/run.json for `bun run score`.
+ * Profiles are looked up in --profiles-dir first, then the driver's
+ * profiles/; a profile's record_agents records the resolved settings of
+ * the agents it names in run.json (agent_settings).
  *
  * Usage:
  *   bun run-eval.ts --fixtures ../.eval/fixtures \
@@ -58,6 +61,7 @@ import { extractTrajectory, type Trajectory } from "./trajectory.ts"
 import { gitStatus, prepareWorkdir, readStubLog, withEnv } from "./workdir.ts"
 import { ANSWER_KEY_FILE, AnswerKeyError, loadAnswerKey } from "./answer-key.ts"
 import { parsePositiveInt, repDir, writeRunRecord } from "./runs.ts"
+import { agentSettings, findProfile, profileDirs, ProfileError, type AgentSettings, type Profile } from "./profiles.ts"
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -117,12 +121,8 @@ interface CliArgs {
   reps: number
   /** Index of the first repetition (CI matrix jobs run one rep each). */
   repIndex: number
-}
-
-/** Profile configuration loaded from profiles/<name>.json. */
-interface ProfileConfig {
-  description: string
-  config_override: Record<string, unknown>
+  /** Directory searched for profiles before the driver's own profiles/. */
+  profilesDir: string
 }
 
 // ── Arg parsing ──────────────────────────────────────────────
@@ -155,6 +155,7 @@ function parseArgs(argv: string[]): CliArgs {
     requireTools: [],
     reps: 1,
     repIndex: 1,
+    profilesDir: "",
   }
 
   for (let i = 0; i < argv.length; i++) {
@@ -235,6 +236,10 @@ function parseArgs(argv: string[]): CliArgs {
         args.repIndex = parsePositiveInt("--rep-index", next)
         i++
         break
+      case "--profiles-dir":
+        args.profilesDir = next ?? ""
+        i++
+        break
       case "--export-baseline":
         args.exportBaseline = true
         break
@@ -271,30 +276,17 @@ async function discoverFixtures(fixturesDir: string): Promise<string[]> {
 // ── Profile loading ──────────────────────────────────────────
 
 /**
- * Load a profile configuration from profiles/<name>.json.
- *
- * Searches for the profile file relative to the driver directory,
- * then relative to the project root (one level up from driver/).
- *
- * @param profileName - Profile name (e.g., "baseline", "dcp-soft").
- * @returns The parsed profile config, or null if not found.
+ * Load a profile by name from --profiles-dir or the driver's profiles/.
+ * An invalid profile file stops the run (exit 2).
  */
-function loadProfile(profileName: string): ProfileConfig | null {
-  // Try relative to driver/ first, then project root
-  const candidates = [
-    join(process.cwd(), "profiles", `${profileName}.json`),
-    join(process.cwd(), "..", "profiles", `${profileName}.json`),
-    resolve("profiles", `${profileName}.json`),
-  ]
-
-  for (const path of candidates) {
-    if (existsSync(path)) {
-      const raw = readFileSync(path, "utf-8")
-      return JSON.parse(raw) as ProfileConfig
-    }
+function loadProfile(profileName: string, args: CliArgs): Profile | null {
+  try {
+    return findProfile(profileName, profileDirs(args.profilesDir, import.meta.dir))
+  } catch (err) {
+    if (!(err instanceof ProfileError)) throw err
+    log(err.message)
+    process.exit(2)
   }
-
-  return null
 }
 
 /**
@@ -306,7 +298,7 @@ function loadProfile(profileName: string): ProfileConfig | null {
  *
  * @param profile - The profile configuration to apply.
  */
-function applyProfile(profile: ProfileConfig): void {
+function applyProfile(profile: Profile): void {
   process.env.OPENCODE_CONFIG_CONTENT = JSON.stringify(profile.config_override)
 }
 
@@ -332,6 +324,7 @@ async function executeFixture(
   db: ReturnType<typeof initDb>,
   profileOverride?: string,
   rep = 1,
+  recordAgents: RegExp | null = null,
 ): Promise<FixtureOutcome> {
   const activeProfile = profileOverride ?? args.profile
   const fixtureName = basename(fixtureDir)
@@ -410,6 +403,7 @@ async function executeFixture(
   let errorMessage: string | null = null
   let trajectory: Trajectory | null = null
   let trajectoryPath: string | null = null
+  let recorded: AgentSettings | null = null
   const startTime = Date.now()
 
   // Server env carries PATH stubs and setup variables
@@ -451,6 +445,17 @@ async function executeFixture(
     errorMessage = err instanceof Error ? err.message : String(err)
     log(`[${fixtureName}] Error: ${errorMessage}`)
   } finally {
+    // FR-009: the settings each recorded agent resolved to on this
+    // server, and the model each of its sessions ran on. Best effort: a
+    // failure here is logged, not fatal to the run.
+    if (recordAgents) {
+      try {
+        recorded = agentSettings(recordAgents, await driver.listAgents(), trajectory)
+        log(`[${fixtureName}] Recorded settings of ${Object.keys(recorded.agents).length} agent(s), ${recorded.sessions.length} session(s)`)
+      } catch (err: unknown) {
+        log(`[${fixtureName}] Could not record agent settings: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
     await driver.stop()
   }
   })
@@ -586,6 +591,7 @@ async function executeFixture(
     trajectory: trajectoryPath,
     assertions: assertionResults,
     answer_key: hasKey ? ANSWER_KEY_FILE : null,
+    ...(recorded ? { agent_settings: recorded as unknown as Record<string, unknown> } : {}),
   })
 
   // Store in database
@@ -987,13 +993,16 @@ async function main(): Promise<void> {
     process.exit(0)
   }
 
-  // Load and apply profile if specified (T026)
-  if (args.profiles.length === 0 && args.profile !== "baseline") {
-    const profile = loadProfile(args.profile)
-    if (profile) {
-      log(`Loaded profile: ${args.profile} — ${profile.description}`)
-      applyProfile(profile)
-    } else {
+  // Load and apply profile if specified (T026). The single default
+  // profile "baseline" is loaded for its record_agents but its override
+  // is not applied: run alone, it means the unmodified config.
+  let singleProfile: Profile | null = null
+  if (args.profiles.length === 0) {
+    singleProfile = loadProfile(args.profile, args)
+    if (singleProfile && args.profile !== "baseline") {
+      log(`Loaded profile: ${args.profile} — ${singleProfile.description}`)
+      applyProfile(singleProfile)
+    } else if (!singleProfile && args.profile !== "baseline") {
       log(`Warning: Profile '${args.profile}' not found, using default config`)
     }
   }
@@ -1005,8 +1014,9 @@ async function main(): Promise<void> {
   const outcomes: FixtureOutcome[] = []
   for (const profileName of profilesToRun) {
     // Load and apply profile for this iteration
+    let profile = singleProfile
     if (args.profiles.length > 0) {
-      const profile = loadProfile(profileName)
+      profile = loadProfile(profileName, args)
       if (profile) {
         log(`\n── Profile: ${profileName} — ${profile.description} ──`)
         applyProfile(profile)
@@ -1027,6 +1037,7 @@ async function main(): Promise<void> {
           db,
           args.profiles.length > 0 ? profileName : undefined,
           rep,
+          profile?.record_agents ?? null,
         )
         outcomes.push(outcome)
       }

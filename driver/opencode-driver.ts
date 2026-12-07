@@ -529,6 +529,12 @@ export class OpencodeDriver {
     return collectTrajectory(this.requireClient(), sessionID)
   }
 
+  /** Agents as the running server resolved them (config plus overrides). */
+  async listAgents(): Promise<Array<{ name: string; [key: string]: unknown }>> {
+    const res = await this.requireClient().app.agents()
+    return (res.data ?? []) as Array<{ name: string; [key: string]: unknown }>
+  }
+
   // ── Helpers ────────────────────────────────────────────────
 
   private requireClient(): OpencodeClient {

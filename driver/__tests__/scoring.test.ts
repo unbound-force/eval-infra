@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 
 import { validateAnswerKey, type AnswerKey } from "../answer-key.ts"
-import { extractRounds, matchFindings, scoreRun, severityRank, type Finding, type RunInput } from "../scoring.ts"
+import { extractRounds, findingsDigest, matchFindings, scoreRun, severityRank, type Finding, type RunInput } from "../scoring.ts"
 import type { ToolCall, Trajectory } from "../trajectory.ts"
 
 const present = { file: "x", pattern: "x" }
@@ -142,5 +142,16 @@ describe("scoreRun", () => {
     expect(s.validity).toBe("valid")
     expect(s.hits).toEqual({ A: "MEDIUM" })
     expect(s.loop?.complete).toBe(false)
+  })
+})
+
+describe("findingsDigest", () => {
+  test("order-independent, sensitive to content, ignores root_cause", () => {
+    const a = { severity: "high", file: "x.go", line: 3, category: "c", description: "d" }
+    const b = { severity: "LOW", file: "y.go", category: "c", description: "e" }
+    expect(findingsDigest([a, b])).toBe(findingsDigest([b, a]))
+    expect(findingsDigest([a])).toBe(findingsDigest([{ ...a, severity: "HIGH", root_cause: "r" }]))
+    expect(findingsDigest([a])).not.toBe(findingsDigest([{ ...a, line: 4 }]))
+    expect(findingsDigest([])).toMatch(/^[0-9a-f]{64}$/)
   })
 })

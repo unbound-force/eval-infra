@@ -25,7 +25,7 @@ import { randomUUID } from "node:crypto"
 import { parse as parseYaml } from "yaml"
 import { Glob } from "bun"
 
-import { OpencodeDriver } from "./opencode-driver.ts"
+import { OpencodeDriver, type DriverOptions } from "./opencode-driver.ts"
 import {
   ANSWER_PATTERNS,
   loadFixtureAnswers,
@@ -318,13 +318,19 @@ function clearProfile(): void {
  * create session → send command → capture metrics → compute fingerprint →
  * run judge (if rubric exists) → build run record.
  */
-async function executeFixture(
+export async function executeFixture(
   fixtureDir: string,
   args: CliArgs,
   db: ReturnType<typeof initDb>,
   profileOverride?: string,
   rep = 1,
   recordAgents: RegExp | null = null,
+  // Test seam: contract tests substitute a stub driver to exercise the
+  // FR-009 agent-settings producer (and its run.json round-trip) without
+  // spawning a server. Production call sites use the default.
+  driverFactory: (opts: DriverOptions) => OpencodeDriver = (
+    opts: DriverOptions,
+  ) => new OpencodeDriver(opts),
 ): Promise<FixtureOutcome> {
   const activeProfile = profileOverride ?? args.profile
   const fixtureName = basename(fixtureDir)
@@ -390,7 +396,7 @@ async function executeFixture(
   })
 
   // Create and start driver
-  const driver = new OpencodeDriver({
+  const driver = driverFactory({
     projectDir: prepared.projectDir,
     answerer: args.answerer,
     agent: args.agent || undefined,
@@ -1124,5 +1130,8 @@ async function main(): Promise<void> {
   process.exit(0)
 }
 
-// Top-level await — bun supports this
-await main()
+// Run only as the entrypoint — bun sets import.meta.main when executed
+// directly (bun run-eval.ts), so test imports get the module without the CLI.
+if (import.meta.main) {
+  await main()
+}

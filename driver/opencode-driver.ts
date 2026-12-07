@@ -158,6 +158,10 @@ export class OpencodeDriver {
         hostname: "127.0.0.1",
         port: this.port,
         timeout: this.timeout,
+        // The SDK sets the server's OPENCODE_CONFIG_CONTENT to this option
+        // (default {}), replacing whatever the environment held, so a
+        // profile's config_override must travel here to take effect.
+        config: inlineConfig(process.env.OPENCODE_CONFIG_CONTENT) as any,
       }),
     )
     this.logFn(`Server listening at ${this.server.url}`)
@@ -568,6 +572,21 @@ export function isListening(host: string, port: number): Promise<boolean> {
 }
 
 /** Sleep for the given number of milliseconds. */
+/**
+ * The inline opencode config to start a server with: the parsed
+ * OPENCODE_CONFIG_CONTENT a profile set, or undefined when none is set.
+ *
+ * @throws When the variable holds something other than a JSON object.
+ */
+export function inlineConfig(raw: string | undefined): Record<string, unknown> | undefined {
+  if (raw === undefined || raw === "") return undefined
+  const value = JSON.parse(raw)
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new Error("OPENCODE_CONFIG_CONTENT must hold a JSON object")
+  }
+  return value as Record<string, unknown>
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

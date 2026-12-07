@@ -59,11 +59,33 @@ export interface DriverOptions {
   /** How long a question may stay unanswered in plugin mode (default: 8 min). */
   questionTimeoutMs?: number
   /**
+   * Builds the OpenCode server start() connects to. The default launches a
+   * real SDK server; tests substitute a stub to observe the constructed
+   * options (in particular the parsed OPENCODE_CONFIG_CONTENT wiring)
+   * without spawning a process.
+   */
+  serverFactory?: (options: DriverServerOptions) => Promise<DriverServerHandle>
+  /**
    * Tool ids the server must offer, or start() fails. A plugin that fails
    * to load is otherwise silent: it stays in the config and the run goes
    * on without it, so check for a tool the plugin registers.
    */
   requiredTools?: string[]
+}
+
+/** Options the driver hands to the server factory in start(). */
+export interface DriverServerOptions {
+  hostname: string
+  port: number
+  timeout: number
+  /** Parsed profile config_override; undefined when no override is active. */
+  config?: Record<string, unknown>
+}
+
+/** Server handle the factory returns; close() must stop the server. */
+export interface DriverServerHandle {
+  url: string
+  close: () => void
 }
 
 /** A question the command asked, and how it was resolved. */
@@ -113,10 +135,40 @@ const ALLOW_ALL_PERMISSIONS = [
   { permission: "skill", pattern: "*", action: "allow" as const },
 ]
 
+/**
+ * Config type the SDK's createOpencodeServer expects. Derived from the
+ * function's own signature ("@opencode-ai/sdk/v2" does not re-export
+ * Config) so the cast inside the default factory is the single boundary
+ * between the driver's Record<string, unknown> profile overrides and the
+ * SDK's closed generated type.
+ */
+type SdkServerConfig = NonNullable<
+  Parameters<typeof createOpencodeServer>[0]
+>["config"]
+
+/**
+ * Default server factory: launches a real OpenCode server through the SDK.
+ * The SDK sets the server's OPENCODE_CONFIG_CONTENT to the config option
+ * (default {}), replacing whatever the environment held, so a profile's
+ * config_override must travel here to take effect.
+ */
+const defaultServerFactory = async (
+  options: DriverServerOptions,
+): Promise<DriverServerHandle> =>
+  createOpencodeServer({
+    hostname: options.hostname,
+    port: options.port,
+    timeout: options.timeout,
+    // Profile overrides are validated as JSON objects, but their keys are
+    // free-form and the SDK's closed Config type cannot express that. This
+    // is the single documented cast at the adapter boundary.
+    config: options.config as SdkServerConfig,
+  })
+
 // ── Driver class ─────────────────────────────────────────────
 
 export class OpencodeDriver {
-  private server: { url: string; close: () => void } | null = null
+  private server: DriverServerHandle | null = null
   private client: OpencodeClient | null = null
   private projectDir: string
   private port: number
@@ -128,6 +180,9 @@ export class OpencodeDriver {
   private agent?: string
   private readonly requiredTools: string[]
   private questionTimeoutMs: number
+  private readonly serverFactory: (
+    options: DriverServerOptions,
+  ) => Promise<DriverServerHandle>
   readonly interactions: Interactions = { questions: [], permissionAsks: [] }
 
   constructor(opts: DriverOptions) {
@@ -140,6 +195,7 @@ export class OpencodeDriver {
     this.agent = opts.agent
     this.requiredTools = opts.requiredTools ?? []
     this.questionTimeoutMs = opts.questionTimeoutMs ?? 8 * 60_000
+    this.serverFactory = opts.serverFactory ?? defaultServerFactory
     // Configurable log format — "json" emits structured JSON lines,
     // "human" (default) emits timestamped human-readable lines.
     this.logFn = opts.logFormat === "json" ? logJson : logHuman
@@ -154,14 +210,16 @@ export class OpencodeDriver {
     // process's cwd, not the session's directory, so a server started
     // elsewhere reads and runs against the wrong tree.
     this.server = await withCwd(this.projectDir, () =>
-      createOpencodeServer({
+      this.serverFactory({
         hostname: "127.0.0.1",
         port: this.port,
         timeout: this.timeout,
-        // The SDK sets the server's OPENCODE_CONFIG_CONTENT to this option
-        // (default {}), replacing whatever the environment held, so a
-        // profile's config_override must travel here to take effect.
-        config: inlineConfig(process.env.OPENCODE_CONFIG_CONTENT) as any,
+        // Parsed profile override; undefined when no override is active.
+        // The default factory forwards this to the SDK, which sets the
+        // server's OPENCODE_CONFIG_CONTENT from it — replacing whatever the
+        // environment held — so a profile's config_override takes effect
+        // here and only here.
+        config: inlineConfig(process.env.OPENCODE_CONFIG_CONTENT),
       }),
     )
     this.logFn(`Server listening at ${this.server.url}`)

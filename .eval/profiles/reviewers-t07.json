@@ -1,0 +1,5 @@
+{
+  "description": "Records the resolved settings (mode, temperature, top_p, model, variant, steps, prompt hash) of the review-council reviewer agents and their sessions into run.json agent_settings (FR-009).",
+  "record_agents": "^divisor-",
+  "config_override": {}
+}

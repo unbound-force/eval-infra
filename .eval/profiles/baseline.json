@@ -1,0 +1,7 @@
+{
+  "description": "Scenario baseline: production-shaped council config (hashline, no DCP). Runs alone or in a matrix, this profile applies its override the same way (mode-independent).",
+  "config_override": {
+    "model": "google-vertex-anthropic/claude-opus-4-6@default",
+    "plugin": ["@angdrew/opencode-hashline-plugin"]
+  }
+}

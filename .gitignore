@@ -38,3 +38,4 @@ driver/node_modules/
 driver/dist/
 *.db
 eval-out/
+.eval/out/

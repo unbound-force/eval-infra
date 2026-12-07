@@ -55,6 +55,11 @@ on:
         required: false
         default: 'baseline'
         type: string
+      profiles-dir:
+        description: 'Directory of eval profiles (relative to calling repo root); searched before the driver''s own profiles/'
+        required: false
+        default: ''
+        type: string
     outputs:
       status:
         description: 'pass or fail'
@@ -174,13 +179,21 @@ jobs:
           BASELINE_PATH: ${{ inputs.baseline-path }}
           MODEL: ${{ inputs.model }}
           PROFILE: ${{ inputs.profile }}
+          PROFILES_DIR: ${{ inputs.profiles-dir }}
           GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
+          # Optional profiles dir, through env like the other caller-supplied
+          # values; an empty path must not reach --profiles-dir.
+          args=()
+          if [ -n "$PROFILES_DIR" ]; then
+            args+=(--profiles-dir "$GITHUB_WORKSPACE/$PROFILES_DIR")
+          fi
           bun run-eval.ts \
             --fixtures "$GITHUB_WORKSPACE/$FIXTURE_PATH" \
             --baseline "$GITHUB_WORKSPACE/$BASELINE_PATH" \
             --model "$MODEL" \
             --profile "$PROFILE" \
+            "${args[@]}" \
             --repo "$GITHUB_REPOSITORY" \
             --git-sha "$GITHUB_SHA" \
             --git-branch "$GIT_BRANCH" \

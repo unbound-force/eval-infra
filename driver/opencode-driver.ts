@@ -16,6 +16,7 @@ import {
   createOpencodeServer,
   type OpencodeClient,
 } from "@opencode-ai/sdk/v2"
+import { connect } from "node:net"
 import type { AnswerContext, AnswerResult } from "./answers.js"
 import { findAnswer } from "./answers.js"
 import { collectTrajectory, type Trajectory } from "./trajectory.js"
@@ -30,6 +31,8 @@ export interface DriverOptions {
   port?: number
   /** Server startup timeout in ms (default: 30_000) */
   timeout?: number
+  /** How long stop() waits for the server's port to free, in ms (default: 30_000) */
+  stopTimeout?: number
   /**
    * Callback invoked for every SSE event received during runCommand.
    * Enables external consumers (e.g., token-capture) to observe the
@@ -118,6 +121,7 @@ export class OpencodeDriver {
   private projectDir: string
   private port: number
   private timeout: number
+  private stopTimeoutMs: number
   private onEvent?: (event: any) => void
   private logFn: (msg: string) => void
   private answerer: "scripted" | "plugin"
@@ -130,6 +134,7 @@ export class OpencodeDriver {
     this.projectDir = opts.projectDir
     this.port = opts.port ?? 4096
     this.timeout = opts.timeout ?? 30_000
+    this.stopTimeoutMs = opts.stopTimeout ?? 30_000
     this.onEvent = opts.onEvent
     this.answerer = opts.answerer ?? "scripted"
     this.agent = opts.agent
@@ -186,12 +191,31 @@ export class OpencodeDriver {
     }
   }
 
+  /**
+   * Stop the server and wait until its port is free. The SDK's close()
+   * sends one SIGTERM and returns; opencode can miss it while shutting
+   * down a busy session and keep the port, so the next fixture's server
+   * cannot start. Re-send the signal until the port is free.
+   */
   async stop(): Promise<void> {
-    if (this.server) {
-      this.logFn("Stopping OpenCode server...")
-      this.server.close()
-      this.server = null
-      this.client = null
+    if (!this.server) return
+    const server = this.server
+    this.server = null
+    this.client = null
+    this.logFn("Stopping OpenCode server...")
+    const { hostname, port } = new URL(server.url)
+    const deadline = Date.now() + this.stopTimeoutMs
+    let next = 0
+    while (await isListening(hostname, Number(port))) {
+      if (Date.now() >= deadline) {
+        this.logFn(`OpenCode server at ${server.url} still running ${this.stopTimeoutMs / 1000}s after stop`)
+        return
+      }
+      if (Date.now() >= next) {
+        server.close()
+        next = Date.now() + STOP_RESIGNAL_MS
+      }
+      await sleep(STOP_POLL_MS)
     }
   }
 
@@ -516,6 +540,26 @@ export class OpencodeDriver {
 }
 
 // ── Utilities ────────────────────────────────────────────────
+
+const STOP_POLL_MS = 200
+const STOP_RESIGNAL_MS = 3_000
+
+/** Whether something accepts TCP connections at host:port. */
+export function isListening(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port })
+    socket.setTimeout(1_000)
+    socket.once("connect", () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once("timeout", () => {
+      socket.destroy()
+      resolve(true)
+    })
+    socket.once("error", () => resolve(false))
+  })
+}
 
 /** Sleep for the given number of milliseconds. */
 export function sleep(ms: number): Promise<void> {

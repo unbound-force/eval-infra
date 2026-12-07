@@ -993,17 +993,23 @@ async function main(): Promise<void> {
     process.exit(0)
   }
 
-  // Load and apply profile if specified (T026). The single default
-  // profile "baseline" is loaded for its record_agents but its override
-  // is not applied: run alone, it means the unmodified config.
+  // Load and apply profile if specified (T026). The override rule is
+  // mode-independent: the same profile name must resolve to one server
+  // config whether it runs alone or inside a --profiles matrix (FR-008,
+  // FR-010). A profile with no override still overwrites
+  // OPENCODE_CONFIG_CONTENT with "{}", and a missing profile clears the
+  // variable so ambient config never leaks into a run.
   let singleProfile: Profile | null = null
   if (args.profiles.length === 0) {
     singleProfile = loadProfile(args.profile, args)
-    if (singleProfile && args.profile !== "baseline") {
+    if (singleProfile) {
       log(`Loaded profile: ${args.profile} — ${singleProfile.description}`)
       applyProfile(singleProfile)
-    } else if (!singleProfile && args.profile !== "baseline") {
-      log(`Warning: Profile '${args.profile}' not found, using default config`)
+    } else {
+      log(
+        `Warning: Profile '${args.profile}' not found, using default config`,
+      )
+      clearProfile()
     }
   }
 

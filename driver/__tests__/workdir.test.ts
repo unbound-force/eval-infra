@@ -7,14 +7,15 @@
  * - prepareWorkdir() surfacing setup failures
  * - stubs/ on PATH writing to the stub log via withEnv()
  * - withEnv() restoring and unsetting variables
+ * - withCwd() running in a directory and restoring the cwd
  */
 
 import { afterEach, describe, expect, test } from "bun:test"
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { gitStatus, prepareWorkdir, readStubLog, withEnv } from "../workdir.ts"
+import { gitStatus, prepareWorkdir, readStubLog, withCwd, withEnv } from "../workdir.ts"
 
 const dirs: string[] = []
 const noop = () => {}
@@ -94,5 +95,22 @@ describe("withEnv", () => {
     expect(process.env.EVAL_TEST_KEEP).toBe("original")
     expect(process.env.EVAL_TEST_NEW).toBeUndefined()
     delete process.env.EVAL_TEST_KEEP
+  })
+})
+
+describe("withCwd", () => {
+  test("runs fn in the directory and restores the cwd", async () => {
+    const dir = fixture({})
+    const before = process.cwd()
+    const inside = await withCwd(dir, async () => process.cwd())
+    expect(realpathSync(inside)).toBe(realpathSync(dir))
+    expect(process.cwd()).toBe(before)
+  })
+
+  test("restores the cwd when fn throws", async () => {
+    const dir = fixture({})
+    const before = process.cwd()
+    await expect(withCwd(dir, async () => { throw new Error("boom") })).rejects.toThrow("boom")
+    expect(process.cwd()).toBe(before)
   })
 })

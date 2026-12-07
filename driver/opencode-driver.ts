@@ -19,6 +19,7 @@ import {
 import type { AnswerContext, AnswerResult } from "./answers.js"
 import { findAnswer } from "./answers.js"
 import { collectTrajectory, type Trajectory } from "./trajectory.js"
+import { withCwd } from "./workdir.js"
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -143,11 +144,17 @@ export class OpencodeDriver {
 
   async start(): Promise<void> {
     this.logFn("Starting OpenCode server...")
-    this.server = await createOpencodeServer({
-      hostname: "127.0.0.1",
-      port: this.port,
-      timeout: this.timeout,
-    })
+    // The server runs in the project directory, not the driver's. Shell
+    // expansions in a command template (!`cmd`) run in the server
+    // process's cwd, not the session's directory, so a server started
+    // elsewhere reads and runs against the wrong tree.
+    this.server = await withCwd(this.projectDir, () =>
+      createOpencodeServer({
+        hostname: "127.0.0.1",
+        port: this.port,
+        timeout: this.timeout,
+      }),
+    )
     this.logFn(`Server listening at ${this.server.url}`)
 
     this.client = createOpencodeClient({

@@ -147,6 +147,21 @@ export async function withEnv<T>(
   }
 }
 
+/**
+ * Run fn with the process's working directory set to dir, then restore it.
+ * A child process inherits the cwd at spawn time, so whatever fn spawns
+ * starts in dir.
+ */
+export async function withCwd<T>(dir: string, fn: () => Promise<T>): Promise<T> {
+  const saved = process.cwd()
+  process.chdir(dir)
+  try {
+    return await fn()
+  } finally {
+    process.chdir(saved)
+  }
+}
+
 // ── Helpers ──────────────────────────────────────────────────
 
 function gitToplevel(dir: string): string | null {

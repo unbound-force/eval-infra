@@ -71,7 +71,7 @@ on:
     secrets:
       opencode_config:
         description: >-
-          An opencode JSON config with an EnMaaS provider (baseURL on
+          An opencode JSON or JSONC config with an EnMaaS provider (baseURL on
           api.enmaas.devshift.net) whose options.apiKey is a literal key,
           such as the org secret OPENCODE_CONFIG_CONTENT. Only the key is used.
         required: true
@@ -104,6 +104,10 @@ jobs:
             driver
             profiles
 
+      # Before the provider step: it parses the caller's config with bun.
+      - name: Install bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
       # The SDK starts `opencode serve` with OPENCODE_CONFIG_CONTENT set to
       # "{}", so the provider goes in the global config file. Only the key
       # comes from the caller's config, through the environment.
@@ -112,6 +116,15 @@ jobs:
           CALLER_CONFIG: ${{ secrets.opencode_config }}
           MODEL: ${{ inputs.model }}
         run: |
+          # opencode accepts JSONC (comments, trailing commas) and the org
+          # secret is written that way, so turn it into JSON before jq.
+          # Parse errors go to /dev/null: bun quotes the offending text,
+          # which could hold the key, and only whole secret lines are masked.
+          if ! CALLER_CONFIG="$(printf '%s' "$CALLER_CONFIG" \
+              | bun -e 'process.stdout.write(JSON.stringify(Bun.JSONC.parse(await Bun.stdin.text())))' 2>/dev/null)"; then
+            echo "::error::opencode_config is not an opencode JSON or JSONC config"
+            exit 1
+          fi
           enmaas='[(.provider // {}) | to_entries[] | .value
                    | select((.options.baseURL // "") | test("enmaas"; "i"))]'
           if ! count="$(printf '%s' "$CALLER_CONFIG" | jq "$enmaas | length" 2>/dev/null)"; then
@@ -153,9 +166,6 @@ jobs:
               }}
             }}
           }' > "$HOME/.config/opencode/opencode.json"
-
-      - name: Install bun
-        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
 
       - name: Install dependencies
         run: bun install

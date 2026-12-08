@@ -123,9 +123,9 @@ that checkout is tracked as follow-up work.
 | `opencode-version` | `1.18.11`                                         | OpenCode version. Keep it at the driver's SDK version (`bun.lock`). |
 | `timeout-minutes`  | `60`                                              | Job timeout.                                                        |
 
-The models run on EnMaaS. Pass an opencode JSON config with an EnMaaS provider
-as the `opencode_config` secret, such as the org secret
-`OPENCODE_CONFIG_CONTENT`. The workflow takes only that provider's literal
+The models run on EnMaaS. Pass an opencode config with an EnMaaS provider as
+the `opencode_config` secret, such as the org secret `OPENCODE_CONFIG_CONTENT`.
+It may be JSON or JSONC (comments and trailing commas), as opencode accepts. The workflow takes only that provider's literal
 `options.apiKey` and writes its own provider config, so the config's
 permissions, plugins and model don't change the runtime under test.
 

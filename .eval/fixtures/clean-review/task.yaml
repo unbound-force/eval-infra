@@ -1,0 +1,7 @@
+task_id: clean-review
+task_version: "1"
+description: Review a correct quota-handling enhancement; report no defects through the dispatch tools
+exec_mode: interactive
+command: review
+timeout_seconds: 600
+setup: setup.sh

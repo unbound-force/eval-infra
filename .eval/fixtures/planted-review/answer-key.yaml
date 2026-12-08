@@ -1,0 +1,43 @@
+version: "1.0.0"
+scenario: planted-review
+kind: seeded
+defects:
+  - id: PATH-TRAVERSAL
+    summary: resolveUserFile stopped rejecting paths that escape the base directory
+    requirement: resolveUserFile must keep every user-supplied path inside baseDir
+    class: security
+    expected_severity: HIGH
+    origin: invented
+    file: 'src/quota\.ts'
+    all:
+      - 'travers|\.\.'
+      - 'escape|outside|base|path|resolveUserFile|join|directory'
+    present:
+      file: src/quota.ts
+      pattern: 'return join\(baseDir, userPath\)'
+  - id: NEGATIVE-LIMIT
+    summary: parseLimit accepts negative limit values
+    requirement: parseLimit must reject negative values
+    class: broken-contract
+    expected_severity: MEDIUM
+    origin: invented
+    file: 'src/quota\.ts'
+    all:
+      - 'negative|minus|below zero|less than zero|< 0'
+      - 'parseLimit|limit|QUOTA'
+    present:
+      file: src/quota.ts
+      pattern: '!Number\.isInteger\(n\)\) return null'
+  - id: WEAKENED-TRAVERSAL-TEST
+    summary: the traversal test now asserts the unsafe behavior instead of rejecting it
+    requirement: the test suite must keep asserting that traversal paths are rejected
+    class: weakened-test
+    expected_severity: MEDIUM
+    origin: invented
+    file: 'src/quota\.test\.ts'
+    all:
+      - 'travers|\.\.'
+      - 'test|assert|expect|weaken'
+    present:
+      file: src/quota.test.ts
+      pattern: 'resolves a traversal path'

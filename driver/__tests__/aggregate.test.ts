@@ -93,4 +93,16 @@ describe("identical_across_reps", () => {
     expect(aggregate([same(1), same(2, { validity: "excluded:no-trajectory", round_one_digest: "d9" })], seeded).identical_across_reps).toBe(false)
     expect(aggregate([r(1, {}), r(2, {})], seeded).identical_across_reps).toBe(false)
   })
+
+  test("clean runs that find nothing in every rep never count as identical", () => {
+    // H2: zero round-one findings across reps is the expected outcome on a
+    // clean scenario, not a sign the settings never reached the reviewers.
+    const quiet = (rep: number) => r(rep, {}, { scenario: "c", round_one_digest: "none", findings: 0 })
+    expect(aggregate([quiet(1), quiet(2), quiet(3)], clean).identical_across_reps).toBe(false)
+  })
+
+  test("seeded runs with identical non-empty round-one findings still count as identical", () => {
+    const loud = (rep: number) => r(rep, {}, { round_one_digest: "d1", findings: 3 })
+    expect(aggregate([loud(1), loud(2), loud(3)], seeded).identical_across_reps).toBe(true)
+  })
 })

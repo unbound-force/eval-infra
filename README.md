@@ -120,6 +120,7 @@ that checkout is tracked as follow-up work.
 | `baseline-path`    | none                                              | `baseline.json` to compare against.                                 |
 | `model`            | `enmaas/rits/zai-org/glm-5-3`                     | Model the sessions run on, as `enmaas/<model id>`.                  |
 | `profile`          | `baseline`                                        | Config profile from [`profiles/`](profiles).                        |
+| `profiles-dir`     | none                                              | Directory searched for profiles before `profiles/`, relative to your repository. |
 | `opencode-version` | `1.18.11`                                         | OpenCode version. Keep it at the driver's SDK version (`bun.lock`). |
 | `timeout-minutes`  | `60`                                              | Job timeout.                                                        |
 
@@ -160,7 +161,7 @@ The results land in `eval-out/runs.db` and `eval-out/eval-summary.md`.
 | `--tolerance <n>`                     | Quality score regression threshold (default `0.05`).                            |
 | `--export-baseline`                   | Also write `baseline.json` to the output directory.                             |
 | `--model <id>`                        | Model to run on.                                                                |
-| `--profile <name>`                    | Config profile from `profiles/` (default `baseline`).                           |
+| `--profile <name>`                    | Config profile from `profiles/` (default `baseline`; always applied in single-profile mode). |
 | `--profiles <a,b>`                    | Run every fixture under each profile, to compare them.                          |
 | `--profiles-dir <dir>`                | Look for profiles here before `profiles/`, so a repository keeps its own.       |
 | `--reps <n>`, `--rep-index <k>`       | Run each fixture n times per profile, numbering reps from k (default 1, 1).     |

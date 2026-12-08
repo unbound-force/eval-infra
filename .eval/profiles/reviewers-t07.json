@@ -1,5 +1,18 @@
 {
-  "description": "Records the resolved settings (mode, temperature, top_p, model, variant, steps, prompt hash) of the review-council reviewer agents and their sessions into run.json agent_settings (FR-009).",
+  "description": "Reviewers at temperature 0.7: sets temperature 0.7 on the review-council agents and records their resolved settings (mode, temperature, top_p, model, variant, steps, prompt hash) into run.json agent_settings (FR-009), so the override is verifiable rather than assumed.",
   "record_agents": "^divisor-",
-  "config_override": {}
+  "config_override": {
+    "agent": {
+      "divisor-adversary": { "temperature": 0.7 },
+      "divisor-architect": { "temperature": 0.7 },
+      "divisor-curator": { "temperature": 0.7 },
+      "divisor-envoy": { "temperature": 0.7 },
+      "divisor-gaze-testing": { "temperature": 0.7 },
+      "divisor-guard": { "temperature": 0.7 },
+      "divisor-herald": { "temperature": 0.7 },
+      "divisor-scribe": { "temperature": 0.7 },
+      "divisor-sre": { "temperature": 0.7 },
+      "divisor-testing": { "temperature": 0.7 }
+    }
+  }
 }

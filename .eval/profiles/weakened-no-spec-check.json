@@ -1,5 +1,6 @@
 {
-  "description": "Weakened council variant: disables the guard persona (the spec-drift and intent-alignment checker), so planted spec-level defects go unflagged — the delta the pooled-baseline comparison should catch.",
+  "description": "Weakened council variant: disables the guard persona (the spec-drift and intent-alignment checker), so planted spec-level defects go unflagged — the delta the pooled-baseline comparison should catch. Records the divisor agents' resolved settings into run.json agent_settings so a silently-unapplied override is visible.",
+  "record_agents": "^divisor-",
   "config_override": {
     "agent": {
       "divisor-guard": {

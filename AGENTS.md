@@ -22,6 +22,8 @@ cd driver && bun test             # Run tests
 driver/           # TypeScript eval driver (bun package root)
 profiles/         # Config variant profiles (baseline, dcp-soft, dcp-aggressive)
 .eval/fixtures/   # Self-test fixtures
+.eval/profiles/   # Scenario variant profiles for the run.sh matrix
+.eval/run.sh      # End-to-end scenario driver (eval → score → compare)
 .github/workflows/ # Reusable + self-test workflows
 specs/            # Speckit spec artifacts
 ```
@@ -39,6 +41,10 @@ cd driver && bun run-eval.ts --fixtures DIR --reps 3 --output OUT   # OUT/<profi
 cd driver && bun run score --in OUT --out OUT/scores                # scores.json + report.md; exit 0 whatever the scores, 2 on bad input
 cd driver && bun run check-key --key FILE [--workdir DIR]           # validate a key; check its presence probes on a built scenario
 ```
+
+`.eval/run.sh` drives the whole pipeline end-to-end — baseline eval,
+score, variant evals, then the pooled-baseline comparison — and exits
+non-zero when a pass produces nothing to score or nothing to compare.
 
 `--rep-index K` numbers the first rep (CI matrix jobs run one rep
 each). `score --fixtures DIR` takes keys from DIR over the copies
@@ -65,8 +71,9 @@ run then stores the matching agents' resolved settings (temperature,
 model, prompt hash, ...) and each matching session's model in
 `run.json` `agent_settings`. `--profiles-dir DIR` is searched before
 `profiles/`. The report notes variants whose round-one findings were
-identical in every rep: their settings may not have reached the
-reviewers.
+identical in every rep when at least one finding was raised — zero
+findings in every rep is the expected clean-scenario outcome and never
+triggers the note: their settings may not have reached the reviewers.
 
 ## Convention Packs
 

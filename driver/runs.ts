@@ -11,6 +11,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 
+import type { AgentSettings } from "./profiles.ts"
 import type { AssertionRow, RunInput } from "./scoring.ts"
 import type { Trajectory } from "./trajectory.ts"
 
@@ -34,7 +35,9 @@ export interface RunRecord {
   assertions: AssertionRow[] | null
   /** Answer key snapshot next to run.json, or null when the fixture has none. */
   answer_key: string | null
-  agent_settings?: Record<string, unknown>
+  /** Resolved profile file backing this run, or null when none was applied. */
+  profile_path?: string | null
+  agent_settings?: AgentSettings
 }
 
 /** A stored run ready for scoring. */

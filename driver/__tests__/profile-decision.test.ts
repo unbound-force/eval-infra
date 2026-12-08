@@ -10,6 +10,7 @@
  */
 import { expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { applyProfileDecision } from "../run-eval.ts"
 import type { Profile } from "../profiles.ts"
 
@@ -130,4 +131,26 @@ test("TC-006: main() routes both modes through applyProfileDecision", () => {
   expect(callSites.length).toBeGreaterThanOrEqual(3)
   // The old guard's literal shape must not return.
   expect(source.includes('!== "baseline"')).toBe(false)
+})
+
+test("FR-009: main() wires the profile's record_agents and path into executeFixture", () => {
+  // Wiring guard: dropping either argument from the executeFixture call
+  // site in main() silently loses profile provenance in run.json.
+  const source = readFileSync(
+    new URL("../run-eval.ts", import.meta.url),
+    "utf-8",
+  )
+  expect(source).toContain("profile?.record_agents ?? null")
+  expect(source).toContain("profile?.path ?? null")
+})
+
+test("--profiles-dir must name an existing directory (exit 2)", () => {
+  // Subprocess: parseArgs throws, main catches, and the process exits 2
+  // with the message on stderr — invalid input, not a crash.
+  const proc = Bun.spawnSync(
+    ["bun", "run-eval.ts", "--fixtures", "unused", "--profiles-dir", "/nonexistent-xyz"],
+    { cwd: join(import.meta.dir, "..") },
+  )
+  expect(proc.exitCode).toBe(2)
+  expect(proc.stderr.toString()).toContain("--profiles-dir: no such directory: /nonexistent-xyz")
 })

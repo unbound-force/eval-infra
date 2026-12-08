@@ -167,6 +167,7 @@ test("FR-009: agent_settings round-trips stubbed agents and sessions into run.js
     undefined,
     1,
     /^divisor-/,
+    null,
     (opts) => new StubDriver(opts, { trajectory, agents: stubAgents }),
   )
   db.close()
@@ -238,6 +239,7 @@ test("FR-009: a recording failure never fails the run (best-effort contract)", a
     undefined,
     1,
     /^divisor-/,
+    null,
     (opts) =>
       new StubDriver(opts, {
         trajectory,
@@ -255,5 +257,34 @@ test("FR-009: a recording failure never fails the run (best-effort contract)", a
   ) as { exit_status: string; agent_settings?: unknown }
 
   expect(record.exit_status).toBe("success")
+  expect(record.agent_settings).toBeUndefined()
+})
+
+test("FR-009: profile_path round-trips into run.json; a null record_agents records nothing", async () => {
+  const fixtureDir = makeFixture()
+  const outDir = mkdtempSync(join(tmpdir(), "eval-agent-settings-out-"))
+  const db = initDb(":memory:")
+  const trajectory = extractTrajectory(stubSessions)
+
+  const outcome = await executeFixture(
+    fixtureDir,
+    runArgs(fixtureDir, outDir),
+    db,
+    undefined,
+    1,
+    null,
+    "/profiles/reviewers-t07.json",
+    (opts) => new StubDriver(opts, { trajectory, agents: stubAgents }),
+  )
+  db.close()
+
+  expect(outcome.run.exit_status).toBe("success")
+
+  const dir = repDir(outDir, "baseline", basename(fixtureDir), 1)
+  const record = JSON.parse(
+    readFileSync(join(dir, "run.json"), "utf8"),
+  ) as { exit_status: string; profile_path?: string | null; agent_settings?: unknown }
+
+  expect(record.profile_path).toBe("/profiles/reviewers-t07.json")
   expect(record.agent_settings).toBeUndefined()
 })

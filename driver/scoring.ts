@@ -10,6 +10,7 @@
 import { createHash } from "node:crypto"
 
 import { SEVERITIES, type AnswerKey, type Severity } from "./answer-key.ts"
+import type { AgentSettings } from "./profiles.ts"
 import type { ToolCall, Trajectory } from "./trajectory.ts"
 
 // ── Types ────────────────────────────────────────────────────
@@ -54,7 +55,7 @@ export interface RunInput {
   assertions: AssertionRow[] | null
   cost_usd: number
   duration_s: number
-  agent_settings?: Record<string, unknown>
+  agent_settings?: AgentSettings
 }
 
 export interface LoopScore {
@@ -72,7 +73,7 @@ export interface RunScore {
   rep: number
   /** "valid" or "excluded:<reason>". */
   validity: string
-  agent_settings?: Record<string, unknown>
+  agent_settings?: AgentSettings
   /** Defect id to the highest severity among round-one findings that hit it. */
   hits?: Record<string, Severity>
   /** Round-one findings that hit no defect, in full. */

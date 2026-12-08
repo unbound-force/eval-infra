@@ -237,7 +237,13 @@ function parseArgs(argv: string[]): CliArgs {
         i++
         break
       case "--profiles-dir":
-        args.profilesDir = next ?? ""
+        if (next === undefined || next.startsWith("--")) {
+          throw new Error("--profiles-dir requires a directory path")
+        }
+        if (next !== "" && !existsSync(next)) {
+          throw new Error(`--profiles-dir: no such directory: ${next}`)
+        }
+        args.profilesDir = next
         i++
         break
       case "--export-baseline":
@@ -373,6 +379,8 @@ export async function executeFixture(
   profileOverride?: string,
   rep = 1,
   recordAgents: RegExp | null = null,
+  /** Resolved profile file backing this run; persisted into run.json as profile_path. */
+  profilePath: string | null = null,
   // Test seam: contract tests substitute a stub driver to exercise the
   // FR-009 agent-settings producer (and its run.json round-trip) without
   // spawning a server. Production call sites use the default.
@@ -645,7 +653,8 @@ export async function executeFixture(
     trajectory: trajectoryPath,
     assertions: assertionResults,
     answer_key: hasKey ? ANSWER_KEY_FILE : null,
-    ...(recorded ? { agent_settings: recorded as unknown as Record<string, unknown> } : {}),
+    profile_path: profilePath,
+    ...(recorded ? { agent_settings: recorded } : {}),
   })
 
   // Store in database
@@ -1000,7 +1009,13 @@ function log(msg: string): void {
 // ── Main ─────────────────────────────────────────────────────
 
 async function main(): Promise<void> {
-  const args = parseArgs(process.argv.slice(2))
+  let args: CliArgs
+  try {
+    args = parseArgs(process.argv.slice(2))
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err))
+    process.exit(2)
+  }
 
   log("Eval driver starting")
   log(`  Fixtures: ${args.fixtures}`)
@@ -1094,6 +1109,7 @@ async function main(): Promise<void> {
           args.profiles.length > 0 ? profileName : undefined,
           rep,
           profile?.record_agents ?? null,
+          profile?.path ?? null,
         )
         outcomes.push(outcome)
       }

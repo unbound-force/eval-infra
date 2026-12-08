@@ -112,14 +112,14 @@ describe("scoreRun", () => {
       consolidate("r1", "REQUEST CHANGES"),
       dispatch("r2", [f({ description: "environ" })]),
       consolidate("r2", "APPROVE"),
-    ]), { agent_settings: { "divisor-guard": { temperature: 0.1 } } }), seeded)
+    ]), { agent_settings: { agents: { "divisor-guard": { mode: null, temperature: 0.1, top_p: null, model: null, variant: null, steps: null, prompt_sha256: null } }, sessions: [] } }), seeded)
     expect(s.validity).toBe("valid")
     expect(s.hits).toEqual({ A: "HIGH" })
     expect(s.unmatched).toHaveLength(1)
     expect(s.false_block).toBeUndefined()
     expect([s.findings, s.blocking_findings, s.failed_reviewer_runs]).toEqual([2, 1, 1])
     expect(s.loop).toEqual({ rounds: 2, findings_per_round: [2, 1], final_verdict: "APPROVE", complete: true, source: "dispatch-metadata" })
-    expect(s.agent_settings).toEqual({ "divisor-guard": { temperature: 0.1 } })
+    expect(s.agent_settings).toEqual({ agents: { "divisor-guard": { mode: null, temperature: 0.1, top_p: null, model: null, variant: null, steps: null, prompt_sha256: null } }, sessions: [] })
     expect([s.cost_usd, s.duration_s]).toEqual([1.5, 60])
   })
 

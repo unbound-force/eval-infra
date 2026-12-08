@@ -79,6 +79,9 @@ export function profileDirs(profilesDir: string, driverDir: string): string[] {
 
 /** Find and validate a profile; null when no directory holds it. */
 export function findProfile(name: string, dirs: string[]): Profile | null {
+  if (name.includes("/") || name.includes("\\") || name.includes("..") || name.includes("\0")) {
+    throw new ProfileError(`profile name must be a bare filename, got: ${name}`)
+  }
   for (const dir of dirs) {
     const path = join(dir, `${name}.json`)
     if (existsSync(path)) return parseProfile(name, path, readFileSync(path, "utf-8"))

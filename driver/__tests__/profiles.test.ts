@@ -29,6 +29,18 @@ describe("profile lookup", () => {
     expect(findProfile("missing", dirs)).toBeNull()
     expect(profileDirs("", join(driverRoot, "driver"))[0]).toBe(join(driverRoot, "profiles"))
   })
+
+  test("findProfile rejects a name that is not a bare filename", () => {
+    // H3: a profile name reaching the filesystem would silently pick a file
+    // outside the profile directories.
+    const dir = dirWith({})
+    for (const name of ["nested/name", "back\\slash", "..", "dot/../dot", "nul\0byte"]) {
+      expect(() => findProfile(name, [dir])).toThrow(ProfileError)
+      expect(() => findProfile(name, [dir])).toThrow(`profile name must be a bare filename, got: ${name}`)
+    }
+    // A bare name that no directory holds is a miss, not an error.
+    expect(findProfile("plain", [dir])).toBeNull()
+  })
 })
 
 describe("profile validation", () => {

@@ -629,7 +629,6 @@ export function isListening(host: string, port: number): Promise<boolean> {
   })
 }
 
-/** Sleep for the given number of milliseconds. */
 /**
  * The inline opencode config to start a server with: the parsed
  * OPENCODE_CONFIG_CONTENT a profile set, or undefined when none is set.
@@ -638,13 +637,21 @@ export function isListening(host: string, port: number): Promise<boolean> {
  */
 export function inlineConfig(raw: string | undefined): Record<string, unknown> | undefined {
   if (raw === undefined || raw === "") return undefined
-  const value = JSON.parse(raw)
+  let value: unknown
+  try {
+    value = JSON.parse(raw)
+  } catch (err) {
+    throw new Error(
+      `OPENCODE_CONFIG_CONTENT is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    )
+  }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new Error("OPENCODE_CONFIG_CONTENT must hold a JSON object")
   }
   return value as Record<string, unknown>
 }
 
+/** Sleep for the given number of milliseconds. */
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }

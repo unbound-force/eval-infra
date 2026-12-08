@@ -5,30 +5,10 @@
 
 import type { AnswerKey } from "./answer-key.ts"
 import { aggregate, crossUnions, type CrossUnion, type VariantScore } from "./aggregate.ts"
-import type { Comparison } from "./compare.ts"
+import type { Comparison, Provenance, ScoreReport } from "./report-types.ts"
 import type { Finding, RunScore } from "./scoring.ts"
 
-// ── Types ────────────────────────────────────────────────────
-
-export interface ScoreReport {
-  version: "1.0.0"
-  produced_at: string
-  driver_sha: string | null
-  git_sha: string | null
-  git_branch: string
-  runs: RunScore[]
-  variants: VariantScore[]
-  cross_union: CrossUnion[]
-  /** Present when the run was compared with a baseline (--baseline). */
-  comparison?: Comparison
-}
-
-export interface Provenance {
-  produced_at: string
-  driver_sha: string | null
-  git_sha: string | null
-  git_branch: string
-}
+export type { Provenance, ScoreReport } from "./report-types.ts"
 
 // ── Building ─────────────────────────────────────────────────
 

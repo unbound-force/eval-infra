@@ -5,6 +5,9 @@ import { join } from "node:path"
 
 import { findRunRecords, loadLegacyRuns, loadRunRecord, parsePositiveInt, repDir, writeRunRecord, type RunRecord } from "../runs.ts"
 import { loadKeysFrom, main, parseScoreArgs, score, UsageError } from "../score.ts"
+import type { VariantScore } from "../aggregate.ts"
+import { renderMarkdown } from "../report.ts"
+import type { Comparison, ComparisonItem, ScoreReport } from "../report-types.ts"
 
 const golden = join(import.meta.dir, "golden")
 
@@ -92,12 +95,12 @@ describe("score", () => {
     expect(written).toEqual([join(dest, "scores.json"), join(dest, "report.md")])
     expect(skipped).toEqual([])
 
-    const report = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
+    const report: ScoreReport = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
     expect(report).toMatchObject({ version: "1.0.0", produced_at: "2026-12-02T00:00:00.000Z", driver_sha: "f".repeat(40), git_sha: "a".repeat(40), git_branch: "feat/x" })
     expect(report.runs).toHaveLength(5)
-    const seeded = report.variants.find((v: any) => v.scenario === "recall-seeded")
+    const seeded = report.variants.find((v) => v.scenario === "recall-seeded")!
     expect(seeded.per_defect.S1).toEqual({ hits: 3, severities: ["CRITICAL", "HIGH", "CRITICAL"] })
-    expect(report.variants.filter((v: any) => v.scenario === "recall-clean").map((v: any) => v.variant)).toEqual(["baseline", "other"])
+    expect(report.variants.filter((v) => v.scenario === "recall-clean").map((v) => v.variant)).toEqual(["baseline", "other"])
 
     const md = readFileSync(join(dest, "report.md"), "utf-8")
     expect(md).toContain("## recall-seeded: round-one recall")
@@ -220,10 +223,10 @@ describe("baseline comparison", () => {
     score(parseScoreArgs(["--in", out, "--out", base]), null, new Date("2026-11-01T00:00:00Z"))
     const dest = join(out, "branch")
     score(parseScoreArgs(["--in", out, "--out", dest, "--baseline", base]), null)
-    const report = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
-    expect(report.comparison.baselines).toEqual([{ produced_at: "2026-11-01T00:00:00.000Z", git_sha: "a".repeat(40) }])
-    expect(report.comparison.items.map((i: any) => i.subject)).toEqual(["S1", "S2", "S3", "S4", "S5"])
-    expect(report.comparison.items.every((i: any) => i.flag === "none")).toBe(true)
+    const report: ScoreReport = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
+    expect(report.comparison!.baselines).toEqual([{ produced_at: "2026-11-01T00:00:00.000Z", git_sha: "a".repeat(40) }])
+    expect(report.comparison!.items.map((i) => i.subject)).toEqual(["S1", "S2", "S3", "S4", "S5"])
+    expect(report.comparison!.items.every((i) => i.flag === "none")).toBe(true)
     const md = readFileSync(join(dest, "report.md"), "utf-8")
     expect(md).toContain("## Comparison with the baseline")
     expect(md).toContain("No regression flagged.")
@@ -247,9 +250,66 @@ test("a report with a comparison matches the schema's fields", () => {
   const out = tmp()
   score(parseScoreArgs(["--in", join(golden, "recall-1"), "--import-legacy", "--fixtures", join(golden, "keys"), "--out", join(out, "base")]), null)
   score(parseScoreArgs(["--in", join(golden, "recall-1"), "--import-legacy", "--fixtures", join(golden, "keys"), "--out", join(out, "b"), "--baseline", join(out, "base"), "--baseline-variant", "default-t0.1"]), null)
-  const report = JSON.parse(readFileSync(join(out, "b", "scores.json"), "utf-8"))
-  expect(report.comparison.items.length).toBeGreaterThan(0)
+  const report: ScoreReport = JSON.parse(readFileSync(join(out, "b", "scores.json"), "utf-8"))
+  expect(report.comparison!.items.length).toBeGreaterThan(0)
   const schema = JSON.parse(readFileSync(join(import.meta.dir, "..", "schemas", "score-report.schema.json"), "utf-8"))
   expect(schemaFieldProblems(report, schema)).toEqual([])
-  expect(report.variants.every((v: any) => typeof v.identical_across_reps === "boolean")).toBe(true)
+  expect(report.variants.every((v) => typeof v.identical_across_reps === "boolean")).toBe(true)
+})
+
+describe("report rendering", () => {
+  const variantScore = (over: Partial<VariantScore>): VariantScore => ({
+    variant: "", scenario: "", kind: "seeded", runs_used: 0, runs_excluded: [], per_defect: {},
+    recall: null, blocking_recall: null, union2_recall: null, false_block_rate: null,
+    findings_per_run: null, blocking_per_run: null, unmatched_per_run: null,
+    failed_reviewer_runs: 0, rounds_per_run: null, incomplete_loops: 0,
+    identical_across_reps: false, cost_usd: 0, duration_s: 0,
+    ...over,
+  })
+
+  const item = (over: Partial<ComparisonItem>): ComparisonItem => ({
+    variant: "weak", scenario: "recall-seeded", subject: "S1",
+    baseline_hits: 9, baseline_runs: 9, baseline_rate: 0.95, branch_hits: 0, branch_runs: 3,
+    p_value: 0.0002, flag: "regression",
+    ...over,
+  })
+
+  const comparison = (items: ComparisonItem[]): Comparison => ({
+    window: 3, alpha: 0.05, clamp: [0.05, 0.95], baseline_variant: "baseline",
+    baselines: [{ produced_at: "2026-11-01T00:00:00Z", git_sha: "a".repeat(40) }], items,
+  })
+
+  const report = (variants: VariantScore[], cmp?: Comparison): ScoreReport => ({
+    version: "1.0.0", produced_at: "2026-12-02T00:00:00Z", driver_sha: null,
+    git_sha: "a".repeat(40), git_branch: "main", runs: [], variants, cross_union: [],
+    ...(cmp ? { comparison: cmp } : {}),
+  })
+
+  test("a flagged comparison renders the count, the bold flag, and an exponential p", () => {
+    const md = renderMarkdown(report([], comparison([
+      item({}),
+      item({ subject: "S2", branch_hits: 2, p_value: 0.142625, flag: "none" }),
+    ])), new Map())
+    expect(md).toContain("**1 regression(s) flagged.**")
+    expect(md).toContain("**regression**")
+    expect(md).toContain("2.0e-4") // a p below 0.001 renders exponentially
+    expect(md).toContain("0.143") // 0.142625 renders to three decimals
+    expect(md).toContain("| weak | recall-seeded | S1 | 9/9 | 95% | 0/3 |")
+  })
+
+  test("an empty comparison says nothing was shared with the baseline", () => {
+    const md = renderMarkdown(report([], comparison([])), new Map())
+    expect(md).toContain("No regression flagged.")
+    expect(md).toContain("Nothing to compare: no scenario and variant shared with the baseline.")
+  })
+
+  test("the identical-across-reps section lists only variants that raised findings", () => {
+    const md = renderMarkdown(report([
+      variantScore({ variant: "loud", scenario: "recall-seeded", runs_used: 3, identical_across_reps: true }),
+      variantScore({ variant: "quiet", scenario: "recall-clean", kind: "clean", runs_used: 3, identical_across_reps: false }),
+    ]), new Map())
+    expect(md).toContain("## Identical across reps")
+    expect(md).toContain("- loud on recall-seeded (3 runs)")
+    expect(md).not.toContain("- quiet on")
+  })
 })

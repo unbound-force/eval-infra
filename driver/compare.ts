@@ -12,44 +12,13 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import type { ScoreReport } from "./report.ts"
+import type { CompareOptions, Comparison, ComparisonItem, ScoreReport } from "./report-types.ts"
+
+export type { CompareOptions, Comparison, ComparisonItem } from "./report-types.ts"
 
 // ── Types ────────────────────────────────────────────────────
 
-export interface CompareOptions {
-  window: number
-  alpha: number
-  clamp: [number, number]
-  /** Variant whose baseline runs are pooled; every branch variant is compared with it. */
-  baselineVariant: string
-}
-
 export const DEFAULT_COMPARE: CompareOptions = { window: 3, alpha: 0.05, clamp: [0.05, 0.95], baselineVariant: "baseline" }
-
-export interface ComparisonItem {
-  variant: string
-  scenario: string
-  /** Defect id, or "false-block" for a clean scenario. */
-  subject: string
-  baseline_hits: number
-  baseline_runs: number
-  /** Pooled baseline rate after clamping. */
-  baseline_rate: number
-  branch_hits: number
-  branch_runs: number
-  p_value: number
-  flag: "regression" | "none"
-}
-
-export interface Comparison {
-  window: number
-  alpha: number
-  clamp: [number, number]
-  baseline_variant: string
-  /** produced_at and git_sha of each pooled baseline report, oldest first. */
-  baselines: Array<{ produced_at: string; git_sha: string | null }>
-  items: ComparisonItem[]
-}
 
 /** Hit and run counts per scenario and subject. */
 type Tally = Map<string, { hits: number; runs: number }>
@@ -166,8 +135,22 @@ export function readBaselines(dirs: string[]): ScoreReport[] {
   return dirs.map((d) => {
     const path = join(d, "scores.json")
     if (!existsSync(path)) throw new Error(`baseline ${d} has no scores.json`)
-    const report = JSON.parse(readFileSync(path, "utf-8")) as ScoreReport
-    if (report.version !== "1.0.0") throw new Error(`baseline ${path}: unsupported score report version ${report.version}`)
-    return report
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(readFileSync(path, "utf-8"))
+    } catch (err) {
+      throw new Error(`baseline ${path}: not valid JSON: ${err instanceof Error ? err.message : String(err)}`)
+    }
+    if (parsed === null || typeof parsed !== "object") {
+      throw new Error(`baseline ${path}: not a score report object`)
+    }
+    const report = parsed as Record<string, unknown>
+    if (report.version !== "1.0.0") {
+      throw new Error(`baseline ${path}: unsupported score report version ${String(report.version)}`)
+    }
+    if (typeof report.produced_at !== "string" || !Array.isArray(report.runs) || !Array.isArray(report.variants)) {
+      throw new Error(`baseline ${path}: malformed score report (produced_at, runs, or variants missing)`)
+    }
+    return report as unknown as ScoreReport
   })
 }

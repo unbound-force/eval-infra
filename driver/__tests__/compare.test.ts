@@ -4,6 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import { binomCdf, binomUpper, clampRate, compare, DEFAULT_COMPARE, lastWindow, pool, readBaselines, tally } from "../compare.ts"
+import type { VariantScore } from "../aggregate.ts"
 import type { ScoreReport } from "../report.ts"
 import type { RunScore } from "../scoring.ts"
 
@@ -18,13 +19,25 @@ function report(variant: string, seeded: boolean[], blocks: boolean[], producedA
     ...blocks.map((fb, i) => ({ variant, scenario: "recall-clean", rep: i + 1, validity: "valid", false_block: fb, cost_usd: 0, duration_s: 0 })),
     ...extra,
   ]
-  const variants: any[] = []
-  if (seeded.length) variants.push({ variant, scenario: "recall-seeded", kind: "seeded", runs_used: seeded.length, runs_excluded: [], per_defect: { S1: { hits: 0, severities: [] } } })
-  if (blocks.length) variants.push({ variant, scenario: "recall-clean", kind: "clean", runs_used: blocks.length, runs_excluded: [], per_defect: {} })
+  const variants: VariantScore[] = []
+  if (seeded.length) variants.push(variantScore({ variant, scenario: "recall-seeded", kind: "seeded", runs_used: seeded.length, per_defect: { S1: { hits: 0, severities: [] } } }))
+  if (blocks.length) variants.push(variantScore({ variant, scenario: "recall-clean", kind: "clean", runs_used: blocks.length }))
   return { version: "1.0.0", produced_at: producedAt, driver_sha: null, git_sha: "a".repeat(40), git_branch: "main", runs, variants, cross_union: [] }
 }
 
 const all = (n: number, v: boolean) => Array.from({ length: n }, () => v)
+
+/** A VariantScore with inert defaults; compare() only reads the tallies. */
+function variantScore(over: Partial<VariantScore>): VariantScore {
+  return {
+    variant: "", scenario: "", kind: "seeded", runs_used: 0, runs_excluded: [], per_defect: {},
+    recall: null, blocking_recall: null, union2_recall: null, false_block_rate: null,
+    findings_per_run: null, blocking_per_run: null, unmatched_per_run: null,
+    failed_reviewer_runs: 0, rounds_per_run: null, incomplete_loops: 0,
+    identical_across_reps: false, cost_usd: 0, duration_s: 0,
+    ...over,
+  }
+}
 
 describe("binomial tails", () => {
   test("R5 worked values at p = 0.95, n = 3", () => {
@@ -116,5 +129,17 @@ describe("baseline window", () => {
     expect(() => readBaselines([join(d, "missing")])).toThrow("has no scores.json")
     writeFileSync(join(d, "a", "scores.json"), JSON.stringify({ version: "2" }))
     expect(() => readBaselines([join(d, "a")])).toThrow("unsupported score report version 2")
+  })
+
+  test("readBaselines rejects a corrupt, null, or malformed scores.json", () => {
+    // M4: a broken baseline directory is invalid input (exit 2), not a crash.
+    const d = mkdtempSync(join(tmpdir(), "base-"))
+    mkdirSync(join(d, "a"))
+    writeFileSync(join(d, "a", "scores.json"), "{not json")
+    expect(() => readBaselines([join(d, "a")])).toThrow("not valid JSON")
+    writeFileSync(join(d, "a", "scores.json"), "null")
+    expect(() => readBaselines([join(d, "a")])).toThrow("not a score report object")
+    writeFileSync(join(d, "a", "scores.json"), JSON.stringify({ version: "1.0.0", produced_at: "2026-12-01T00:00:00Z", runs: [] }))
+    expect(() => readBaselines([join(d, "a")])).toThrow("malformed score report")
   })
 })

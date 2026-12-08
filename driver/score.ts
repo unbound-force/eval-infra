@@ -143,13 +143,12 @@ export function score(args: ScoreArgs, driverSha: string | null, now = new Date(
     git_branch: args.gitBranch || first.git_branch || "",
   })
   if (args.baselines.length > 0) {
-    let baselines
     try {
-      baselines = readBaselines(args.baselines)
+      const baselines = readBaselines(args.baselines)
+      report.comparison = compare(report, baselines, args.compare)
     } catch (err) {
       throw new UsageError(err instanceof Error ? err.message : String(err))
     }
-    report.comparison = compare(report, baselines, args.compare)
   }
   mkdirSync(args.out, { recursive: true })
   const jsonPath = join(args.out, "scores.json")

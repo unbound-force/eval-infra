@@ -1,18 +1,11 @@
 {
-  "description": "Reviewers at temperature 0.7: sets temperature 0.7 on the review-council agents and records their resolved settings (mode, temperature, top_p, model, variant, steps, prompt hash) into run.json agent_settings (FR-009), so the override is verifiable rather than assumed.",
-  "record_agents": "^divisor-",
+  "description": "Reviewing agent at temperature 0.7: sets temperature 0.7 on the default reviewing agent the scenario actually runs (the workdir defines no reviewer personas, so a persona-keyed override would never execute) and records its resolved settings (mode, temperature, top_p, model, variant, steps, prompt hash) into run.json agent_settings (FR-009), so the override is verifiable rather than assumed.",
+  "record_agents": "^build$",
   "config_override": {
+    "model": "google-vertex-anthropic/claude-opus-4-6@default",
+    "plugin": ["@angdrew/opencode-hashline-plugin"],
     "agent": {
-      "divisor-adversary": { "temperature": 0.7 },
-      "divisor-architect": { "temperature": 0.7 },
-      "divisor-curator": { "temperature": 0.7 },
-      "divisor-envoy": { "temperature": 0.7 },
-      "divisor-gaze-testing": { "temperature": 0.7 },
-      "divisor-guard": { "temperature": 0.7 },
-      "divisor-herald": { "temperature": 0.7 },
-      "divisor-scribe": { "temperature": 0.7 },
-      "divisor-sre": { "temperature": 0.7 },
-      "divisor-testing": { "temperature": 0.7 }
+      "build": { "temperature": 0.7 }
     }
   }
 }

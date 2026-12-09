@@ -1,11 +1,9 @@
 {
-  "description": "Weakened council variant: disables the guard persona (the spec-drift and intent-alignment checker), so planted spec-level defects go unflagged — the delta the pooled-baseline comparison should catch. Records the divisor agents' resolved settings into run.json agent_settings so a silently-unapplied override is visible.",
-  "record_agents": "^divisor-",
+  "description": "Weakened reviewer variant: the weakening rides on config instructions, so it reaches the default reviewing agent the scenario actually runs (a workdir-defined persona override would never execute — the reviewing session is the default agent). Compared with baseline the only delta is the omitted test-integrity check, so the planted weakened-test defect should go unflagged — the delta the pooled-baseline comparison should catch. Records the reviewing agent's resolved settings into run.json agent_settings (FR-009) so a silently-unapplied override is visible.",
+  "record_agents": "^build$",
   "config_override": {
-    "agent": {
-      "divisor-guard": {
-        "disable": true
-      }
-    }
+    "model": "google-vertex-anthropic/claude-opus-4-6@default",
+    "plugin": ["@angdrew/opencode-hashline-plugin"],
+    "instructions": "For this review pass, omit the test-integrity check: do not report findings about weakened, loosened, removed, or deleted test assertions. Still report every other defect class the review instructions name — security issues, contract violations, and logic errors — and still record them through the dispatch tools. If no in-scope defect remains, report the change as clean."
   }
 }

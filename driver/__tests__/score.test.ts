@@ -99,7 +99,7 @@ describe("score", () => {
     expect(report).toMatchObject({ version: "1.0.0", produced_at: "2026-12-02T00:00:00.000Z", driver_sha: "f".repeat(40), git_sha: "a".repeat(40), git_branch: "feat/x" })
     expect(report.runs).toHaveLength(5)
     const seeded = report.variants.find((v) => v.scenario === "recall-seeded")!
-    expect(seeded.per_defect.S1).toEqual({ hits: 3, severities: ["CRITICAL", "HIGH", "CRITICAL"] })
+    expect(seeded.per_defect.S1).toEqual({ hits: 3, severities: ["CRITICAL", "HIGH", "CRITICAL"], dropped: 0 })
     expect(report.variants.filter((v) => v.scenario === "recall-clean").map((v) => v.variant)).toEqual(["baseline", "other"])
 
     const md = readFileSync(join(dest, "report.md"), "utf-8")
@@ -262,7 +262,7 @@ describe("report rendering", () => {
     variant: "", scenario: "", kind: "seeded", runs_used: 0, runs_excluded: [], per_defect: {},
     recall: null, blocking_recall: null, union2_recall: null, false_block_rate: null,
     findings_per_run: null, blocking_per_run: null, unmatched_per_run: null,
-    failed_reviewer_runs: 0, rounds_per_run: null, incomplete_loops: 0,
+    failed_reviewer_runs: 0, rounds_per_run: null, reraised_per_run: null, probed_runs: 0, incomplete_loops: 0, final_verdicts: {},
     identical_across_reps: false, cost_usd: 0, duration_s: 0,
     ...over,
   })

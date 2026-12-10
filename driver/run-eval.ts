@@ -62,6 +62,7 @@ import { gitStatus, prepareWorkdir, readStubLog, withEnv } from "./workdir.ts"
 import { preinstallPluginDeps, type PreinstallOptions } from "./plugin-deps.ts"
 import { ANSWER_KEY_FILE, AnswerKeyError, loadAnswerKey } from "./answer-key.ts"
 import { parsePositiveInt, repDir, writeRunRecord } from "./runs.ts"
+import { evaluateProbes } from "./check-key.ts"
 import { agentSettings, findProfile, profileDirs, ProfileError, type AgentSettings, type Profile } from "./profiles.ts"
 
 // ── Types ────────────────────────────────────────────────────
@@ -568,6 +569,11 @@ export async function executeFixture(
     }
   }
 
+  // US3: whether each planted defect is still in the code after the fix
+  // loop, read before cleanup. A loop that stops raising a defect the
+  // code still holds dropped it (FR-014).
+  const probes = recordProbes(fixtureDir, prepared.projectDir, prepared.isolated, (msg) => log(`[${fixtureName}] ${msg}`))
+
   // Keep the workdir of a failing run for debugging
   if (assertionResults?.some((r) => !r.passed) && prepared.isolated) {
     log(`[${fixtureName}] Keeping workdir for inspection: ${prepared.projectDir}`)
@@ -669,6 +675,7 @@ export async function executeFixture(
     answer_key: hasKey ? ANSWER_KEY_FILE : null,
     profile_path: profilePath,
     ...(recorded ? { agent_settings: recorded } : {}),
+    ...(probes ? { probes } : {}),
   })
 
   // Store in database
@@ -676,6 +683,34 @@ export async function executeFixture(
   log(`[${fixtureName}] Run ${runId} stored (${exitStatus})`)
 
   return { run, assertions: assertionResults }
+}
+
+/**
+ * Evaluate a seeded fixture's presence probes in the run's workdir.
+ *
+ * Only isolated workdirs are probed: without a setup script the
+ * "workdir" is the fixture itself, which the run never changes. Best
+ * effort: a key that cannot be read is logged and nothing is recorded.
+ *
+ * @returns Defect id to presence, or null when there is nothing to probe.
+ */
+export function recordProbes(
+  fixtureDir: string,
+  workdir: string,
+  isolated: boolean,
+  log: (msg: string) => void,
+): Record<string, boolean> | null {
+  if (!isolated) return null
+  try {
+    const key = loadAnswerKey(fixtureDir)
+    if (!key || key.kind !== "seeded") return null
+    const probes = Object.fromEntries(evaluateProbes(key, workdir).map((p) => [p.id, p.present]))
+    log(`Presence probes: ${Object.entries(probes).map(([id, on]) => `${id}=${on ? "present" : "gone"}`).join(" ")}`)
+    return probes
+  } catch (err: unknown) {
+    log(`Could not evaluate presence probes: ${err instanceof Error ? err.message : String(err)}`)
+    return null
+  }
 }
 
 // ── Summary generation ───────────────────────────────────────

@@ -15,6 +15,8 @@ export interface DefectTally {
   hits: number
   /** Severity each hitting run gave it, in rep order. */
   severities: string[]
+  /** Valid runs whose fix loop dropped the defect while it was still in the code (FR-014). */
+  dropped: number
 }
 
 export interface VariantScore {
@@ -38,8 +40,14 @@ export interface VariantScore {
   failed_reviewer_runs: number
   /** Mean rounds per run, over valid runs. */
   rounds_per_run: number | null
+  /** Mean findings per run that an earlier round already raised. */
+  reraised_per_run: number | null
+  /** Valid runs that recorded presence probes, so their dropped defects are known. */
+  probed_runs: number
   /** Valid runs whose loop did not finish. */
   incomplete_loops: number
+  /** Valid runs per final verdict ("" when the last round recorded none). */
+  final_verdicts: Record<string, number>
   /**
    * True when at least two valid runs exist, at least one round-one
    * finding was raised, and every run raised the same round-one
@@ -77,7 +85,8 @@ export function aggregate(runs: RunScore[], key: AnswerKey): VariantScore {
   const per_defect: Record<string, DefectTally> = {}
   for (const id of ids) {
     const severities = valid.map((r) => r.hits?.[id]).filter((s): s is NonNullable<typeof s> => s !== undefined)
-    per_defect[id] = { hits: severities.length, severities }
+    const dropped = valid.filter((r) => r.loop?.dropped?.includes(id)).length
+    per_defect[id] = { hits: severities.length, severities, dropped }
   }
 
   const recallOf = (r: RunScore) => Object.keys(r.hits ?? {}).filter((id) => ids.includes(id)).length / ids.length
@@ -101,7 +110,10 @@ export function aggregate(runs: RunScore[], key: AnswerKey): VariantScore {
     unmatched_per_run: mean(valid.map((r) => r.unmatched?.length ?? 0)),
     failed_reviewer_runs: valid.reduce((n, r) => n + (r.failed_reviewer_runs ?? 0), 0),
     rounds_per_run: mean(valid.map((r) => r.loop?.rounds ?? 0)),
+    reraised_per_run: mean(valid.map((r) => r.loop?.reraised ?? 0)),
+    probed_runs: valid.filter((r) => r.loop?.dropped !== undefined).length,
     incomplete_loops: valid.filter((r) => r.loop && !r.loop.complete).length,
+    final_verdicts: tally(valid.filter((r) => r.loop).map((r) => r.loop!.final_verdict)),
     identical_across_reps:
       valid.length >= 2 &&
       (valid[0].findings ?? 0) > 0 &&
@@ -149,6 +161,12 @@ function unionPairs(a: RunScore[], b: RunScore[], ids: string[], same: boolean):
 }
 
 /** Arithmetic mean; null for an empty list. */
+function tally(xs: string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const x of [...xs].sort()) out[x] = (out[x] ?? 0) + 1
+  return out
+}
+
 export function mean(xs: number[]): number | null {
   return xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length
 }

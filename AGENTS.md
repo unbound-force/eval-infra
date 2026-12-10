@@ -52,6 +52,14 @@ stored with the runs, so a corrected key re-scores old runs.
 Round findings come from each depth-0 `dispatch_review_runs` call's
 metadata, which carries the complete consolidated list; the
 `consolidate_dispatch` summary is cut to 15 findings.
+Recall and false blocks score round one; every round feeds the
+fix-loop measures (`loop` per run, a fix-loop table per scenario that
+looped). A later-round finding is re-raised when an earlier round hit
+the same planted defect, or, unmatched, had the same file and
+category. A defect is dropped when a round hit it, a later round did
+not, and its presence probe still matches at the end: the driver
+reads seeded keys' probes in the workdir before cleanup into
+`run.json` `probes`. Runs without probes leave `dropped` unset.
 
 ```bash
 cd driver && bun run score --in OUT --out OUT/scores --baseline B1 --baseline B2 --baseline B3   # adds a comparison

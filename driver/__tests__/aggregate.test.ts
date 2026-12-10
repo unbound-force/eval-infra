@@ -13,7 +13,7 @@ function r(rep: number, hits: Record<string, string>, over: Partial<RunScore> = 
   return {
     variant: "v", scenario: "s", rep, validity: "valid", hits: hits as RunScore["hits"], unmatched: [{}, {}].slice(0, rep % 2 + 1),
     findings: 10 + rep, blocking_findings: rep, failed_reviewer_runs: 1, cost_usd: 2, duration_s: 100,
-    loop: { rounds: rep, findings_per_round: [], final_verdict: "", complete: rep !== 2, source: "dispatch-metadata" },
+    loop: { rounds: rep, findings_per_round: [], reraised: 0, final_verdict: "", complete: rep !== 2, source: "dispatch-metadata" },
     ...over,
   }
 }
@@ -28,10 +28,10 @@ describe("aggregate", () => {
     expect(v.runs_used).toBe(2)
     expect(v.runs_excluded).toEqual([{ rep: 3, reason: "no-first-round" }])
     expect(v.per_defect).toEqual({
-      A: { hits: 2, severities: ["CRITICAL", "MEDIUM"] },
-      B: { hits: 1, severities: ["HIGH"] },
-      C: { hits: 1, severities: ["HIGH"] },
-      D: { hits: 0, severities: [] },
+      A: { hits: 2, severities: ["CRITICAL", "MEDIUM"], dropped: 0 },
+      B: { hits: 1, severities: ["HIGH"], dropped: 0 },
+      C: { hits: 1, severities: ["HIGH"], dropped: 0 },
+      D: { hits: 0, severities: [], dropped: 0 },
     })
     expect(v.recall).toBe(0.5)
     expect(v.blocking_recall).toBe((2 / 4 + 1 / 4) / 2)

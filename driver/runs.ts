@@ -38,6 +38,8 @@ export interface RunRecord {
   /** Resolved profile file backing this run, or null when none was applied. */
   profile_path?: string | null
   agent_settings?: AgentSettings
+  /** Presence probe per planted defect, read from the workdir after the run and before cleanup (seeded keys). */
+  probes?: Record<string, boolean>
 }
 
 /** A stored run ready for scoring. */
@@ -105,6 +107,7 @@ export function loadRunRecord(path: string): LoadedRun {
       cost_usd: rec.cost_usd ?? 0,
       duration_s: rec.duration_s ?? 0,
       ...(rec.agent_settings ? { agent_settings: rec.agent_settings } : {}),
+      ...(rec.probes ? { probes: rec.probes } : {}),
     },
     keyPath: rec.answer_key ? join(dir, rec.answer_key) : null,
     git_sha: rec.git_sha,

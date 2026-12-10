@@ -51,6 +51,11 @@ export function renderMarkdown(report: ScoreReport, keys: Map<string, AnswerKey>
     else lines.push(...cleanTable(scenario, vs))
   }
 
+  for (const [scenario, key] of [...keys].sort(([a], [b]) => a.localeCompare(b))) {
+    const looped = report.runs.some((r) => r.scenario === scenario && r.validity === "valid" && (r.loop?.rounds ?? 0) > 1)
+    if (looped) lines.push(...loopTable(scenario, key, report.variants.filter((v) => v.scenario === scenario)))
+  }
+
   if (report.cross_union.length > 0) {
     lines.push("## Union of one run from each of two variants", "", "| Scenario | A | B | Union recall |", "|---|---|---|---|")
     for (const u of report.cross_union) lines.push(`| ${u.scenario} | ${u.a} | ${u.b} | ${pct(u.recall)} |`)
@@ -107,6 +112,20 @@ function cleanTable(scenario: string, vs: VariantScore[]): string[] {
     "|---|---|---|---|---|---|---|"]
   for (const v of vs) {
     lines.push(`| ${v.variant} | ${v.runs_used} | ${pct(v.false_block_rate)} | ${num(v.findings_per_run)} | ${num(v.blocking_per_run)} | ${v.failed_reviewer_runs} | ${v.cost_usd.toFixed(2)} |`)
+  }
+  lines.push("")
+  return lines
+}
+
+function loopTable(scenario: string, key: AnswerKey, vs: VariantScore[]): string[] {
+  const lines = [`## ${scenario}: fix loop`, "",
+    "Re-raised: findings an earlier round already raised. Dropped: planted defects a round raised and a later round did not, still in the code at the end (runs with presence probes only).",
+    "", "| Variant | Runs | Rounds per run | Re-raised per run | Dropped | Incomplete loops | Final verdicts |", "|---|---|---|---|---|---|---|"]
+  for (const v of vs) {
+    const dropped = v.probed_runs === 0 ? "n/a"
+      : key.defects.filter((d) => v.per_defect[d.id].dropped > 0).map((d) => `${d.id} ${v.per_defect[d.id].dropped}/${v.probed_runs}`).join(", ") || "none"
+    const verdicts = Object.entries(v.final_verdicts).map(([k, n]) => `${cell(k || "none")} ${n}`).join(", ") || "-"
+    lines.push(`| ${v.variant} | ${v.runs_used} | ${num(v.rounds_per_run)} | ${num(v.reraised_per_run)} | ${dropped} | ${v.incomplete_loops} | ${verdicts} |`)
   }
   lines.push("")
   return lines

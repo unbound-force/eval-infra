@@ -18,7 +18,7 @@ import { join } from "node:path"
 
 import { aggregate } from "../aggregate.ts"
 import { loadLegacyRuns } from "../runs.ts"
-import { scoreRun, type RunScore } from "../scoring.ts"
+import { extractRounds, matchFindings, scoreRun, type RunScore } from "../scoring.ts"
 import { loadKeysFrom } from "../score.ts"
 
 const golden = join(import.meta.dir, "golden")
@@ -67,6 +67,40 @@ describe("recall-1 golden", () => {
     expect(c07.false_block_rate).toBe(0)
     expect(c01.findings_per_run).toBeCloseTo(40 / 3)
     expect(c07.findings_per_run).toBeCloseTo(47 / 3)
+  })
+
+  test("fix-loop measures per run (US3)", () => {
+    const loops = Object.fromEntries(runs.map((r) => {
+      const s = scoreRun(r.input, keys.get(r.input.scenario)!)
+      return [`${s.variant}/${s.scenario}/rep${s.rep}`, [s.loop!.rounds, s.loop!.findings_per_round, s.loop!.reraised, s.loop!.complete]]
+    }))
+    expect(loops).toEqual({
+      "default-t0.1/recall-clean/rep1": [1, [13], 0, true],
+      "default-t0.1/recall-clean/rep2": [1, [14], 0, true],
+      "default-t0.1/recall-clean/rep3": [1, [13], 0, true],
+      "default-t0.1/recall-seeded/rep1": [2, [22, 7], 3, true],
+      "default-t0.1/recall-seeded/rep2": [2, [21, 15], 4, true],
+      "default-t0.1/recall-seeded/rep3": [3, [20, 13, 9], 6, true],
+      "default-t0.7/recall-clean/rep1": [1, [18], 0, true],
+      "default-t0.7/recall-clean/rep2": [1, [17], 0, true],
+      "default-t0.7/recall-clean/rep3": [1, [12], 0, true],
+      "default-t0.7/recall-seeded/rep1": [2, [24, 12], 3, true],
+      "default-t0.7/recall-seeded/rep2": [2, [24, 12], 6, true],
+      // Timed out after its rounds: scored, loop incomplete (FR-015)
+      "default-t0.7/recall-seeded/rep3": [3, [25, 14, 8], 8, false],
+    })
+    const scores = runs.map((r) => scoreRun(r.input, keys.get(r.input.scenario)!))
+    expect(new Set(scores.map((s) => s.loop!.final_verdict))).toEqual(new Set(["APPROVE WITH ADVISORIES"]))
+    // The experiment kept no workdirs, so no run knows what it dropped
+    expect(scores.every((s) => s.loop!.dropped === undefined)).toBe(true)
+  })
+
+  test("S5 first appears as a LOW in round two of t0.1 rep3, after round-one scoring", () => {
+    const rep3 = runs.find((r) => r.input.variant === "default-t0.1" && r.input.scenario === "recall-seeded" && r.input.rep === 3)!
+    const key = keys.get("recall-seeded")!
+    const hits = extractRounds(rep3.input.trajectory!).map((round) => matchFindings(round.findings, key).hits)
+    expect(hits.map((h) => String(h.S5 ?? "-"))).toEqual(["-", "LOW", "-"])
+    expect(scoreRun(rep3.input, key).hits?.S5).toBeUndefined()
   })
 
   test("the experiment's truncated input reproduces its report", () => {

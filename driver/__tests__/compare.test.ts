@@ -20,7 +20,7 @@ function report(variant: string, seeded: boolean[], blocks: boolean[], producedA
     ...extra,
   ]
   const variants: VariantScore[] = []
-  if (seeded.length) variants.push(variantScore({ variant, scenario: "recall-seeded", kind: "seeded", runs_used: seeded.length, per_defect: { S1: { hits: 0, severities: [] } } }))
+  if (seeded.length) variants.push(variantScore({ variant, scenario: "recall-seeded", kind: "seeded", runs_used: seeded.length, per_defect: { S1: { hits: 0, severities: [], dropped: 0 } } }))
   if (blocks.length) variants.push(variantScore({ variant, scenario: "recall-clean", kind: "clean", runs_used: blocks.length }))
   return { version: "1.0.0", produced_at: producedAt, driver_sha: null, git_sha: "a".repeat(40), git_branch: "main", runs, variants, cross_union: [] }
 }
@@ -33,7 +33,7 @@ function variantScore(over: Partial<VariantScore>): VariantScore {
     variant: "", scenario: "", kind: "seeded", runs_used: 0, runs_excluded: [], per_defect: {},
     recall: null, blocking_recall: null, union2_recall: null, false_block_rate: null,
     findings_per_run: null, blocking_per_run: null, unmatched_per_run: null,
-    failed_reviewer_runs: 0, rounds_per_run: null, incomplete_loops: 0,
+    failed_reviewer_runs: 0, rounds_per_run: null, reraised_per_run: null, probed_runs: 0, incomplete_loops: 0, final_verdicts: {},
     identical_across_reps: false, cost_usd: 0, duration_s: 0,
     ...over,
   }

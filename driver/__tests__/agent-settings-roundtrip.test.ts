@@ -315,3 +315,32 @@ test("FR-009: profile_path round-trips into run.json; a null record_agents recor
   expect(record.profile_path).toBe("/profiles/reviewers-t07.json")
   expect(record.agent_settings).toBeUndefined()
 }, ROUNDTRIP_TIMEOUT_MS)
+
+test("US3: presence probes are read from the workdir before cleanup and stored in run.json", async () => {
+  const fixtureDir = makeFixture()
+  writeFileSync(join(fixtureDir, "task.yaml"), readFileSync(join(fixtureDir, "task.yaml"), "utf8") + "setup: setup.sh\n")
+  // The fix loop "fixed" A (its marker is gone) and left B in the code.
+  writeFileSync(join(fixtureDir, "setup.sh"), 'git -C "$EVAL_WORKDIR" init -q && printf "kept B\\n" > "$EVAL_WORKDIR/lookup.go"\n')
+  const defect = (id: string, marker: string) => [
+    `  - id: ${id}`, "    summary: s", "    requirement: none", "    class: missing-implementation",
+    "    expected_severity: HIGH", "    origin: invented", "    file: 'lookup\\.go$'", "    all: ['x']",
+    `    present: { file: lookup.go, pattern: '${marker}' }`,
+  ]
+  writeFileSync(join(fixtureDir, "answer-key.yaml"), [
+    'version: "1.0.0"', "scenario: probe-roundtrip", "kind: seeded", "defects:",
+    ...defect("A", "kept A"), ...defect("B", "kept B"), "",
+  ].join("\n"))
+  const outDir = mkdtempSync(join(tmpdir(), "eval-probes-out-"))
+  const db = initDb(":memory:")
+
+  const outcome = await executeFixture(
+    fixtureDir, runArgs(fixtureDir, outDir), db, undefined, 1, null, null,
+    (opts) => new StubDriver(opts, { trajectory: extractTrajectory(stubSessions), agents: stubAgents }),
+    sandboxedPreinstall(),
+  )
+  db.close()
+
+  expect(outcome.run.exit_status).toBe("success")
+  const record = JSON.parse(readFileSync(join(repDir(outDir, "baseline", basename(fixtureDir), 1), "run.json"), "utf8")) as { probes?: Record<string, boolean> }
+  expect(record.probes).toEqual({ A: false, B: true })
+}, ROUNDTRIP_TIMEOUT_MS)

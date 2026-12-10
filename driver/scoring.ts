@@ -56,11 +56,21 @@ export interface RunInput {
   cost_usd: number
   duration_s: number
   agent_settings?: AgentSettings
+  /** Presence probe per defect at the end of the run, before cleanup; absent when none was recorded. */
+  probes?: Record<string, boolean>
 }
 
 export interface LoopScore {
   rounds: number
   findings_per_round: number[]
+  /** Findings in rounds after the first that an earlier round already raised (R6). */
+  reraised: number
+  /**
+   * Defects a round hit and a later round did not, still in the code at
+   * the end (FR-014), in key order. Absent when the run recorded no
+   * presence probes, since a drop cannot be told from a fix without them.
+   */
+  dropped?: string[]
   final_verdict: string
   /** False when the run stopped (timeout, error) before the council finished. */
   complete: boolean
@@ -231,11 +241,51 @@ export function scoreRun(run: RunInput, key: AnswerKey): RunScore {
     loop: {
       rounds: rounds.length,
       findings_per_round: rounds.map((r) => r.findings.length),
+      reraised: countReraised(rounds, key),
+      ...(run.probes ? { dropped: droppedDefects(rounds, key, run.probes) } : {}),
       final_verdict: rounds[rounds.length - 1].verdict,
       complete: run.exit_status === "success",
       source: "dispatch-metadata",
     },
   }
+}
+
+// ── Loop measures ────────────────────────────────────────────
+
+/**
+ * Count findings raised again after a fix round (R6).
+ *
+ * A finding in round two or later is re-raised when an earlier round
+ * hit a planted defect it hits, or, when it hits none, when an earlier
+ * round had an unmatched finding with the same file and category.
+ */
+export function countReraised(rounds: Round[], key: AnswerKey): number {
+  const seen = new Set<string>()
+  let count = 0
+  for (const r of rounds) {
+    const marks = r.findings.map((f) => findingMarks(f, key))
+    if (r.index > 1) count += marks.filter((m) => m.some((k) => seen.has(k))).length
+    for (const m of marks) for (const k of m) seen.add(k)
+  }
+  return count
+}
+
+/** What makes a finding the same as an earlier one: its defects, or its file and category. */
+function findingMarks(f: Finding, key: AnswerKey): string[] {
+  const ids = Object.keys(matchFindings([f], key).hits)
+  if (ids.length > 0) return ids.map((id) => `defect\u0000${id}`)
+  return [`file\u0000${String(f.file ?? "")}\u0000${String(f.category ?? "").trim().toLowerCase()}`]
+}
+
+/**
+ * Defects dropped by the loop (FR-014): hit in some round, missing from
+ * a later round, and still present at the end by the defect's probe.
+ */
+export function droppedDefects(rounds: Round[], key: AnswerKey, probes: Record<string, boolean>): string[] {
+  const hitIn = rounds.map((r) => new Set(Object.keys(matchFindings(r.findings, key).hits)))
+  return key.defects
+    .map((d) => d.id)
+    .filter((id) => probes[id] === true && hitIn.some((hits, i) => hits.has(id) && hitIn.slice(i + 1).some((later) => !later.has(id))))
 }
 
 /** Order-independent digest of a round's findings. */

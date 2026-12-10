@@ -8,7 +8,9 @@
 #   pass 4  score + compare    — flags each variant against the pooled baseline
 #
 # Usage: .eval/run.sh [OUTPUT_DIR]
-#   OUTPUT_DIR defaults to .eval/out; REPS overrides the repetition count
+#   OUTPUT_DIR defaults to .eval/out and is cleared at start (REPS changes
+#   or retired variants from an earlier run would otherwise pool silently
+#   into the comparison); REPS overrides the repetition count
 #   (default 3). score exits 0 whatever the scores, so the driver itself
 #   asserts the pipeline produced a scored, comparable report — a vacuous
 #   run (no scored variants, nothing to compare) exits non-zero instead of
@@ -19,6 +21,18 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DRIVER="$ROOT/driver"
 OUT="${1:-$ROOT/out}"
 REPS="${REPS:-3}"
+
+# The driver owns OUT: start each run from an empty tree so stale reps and
+# retired variants from an earlier era never pool into this run's scores
+# (score --in walks whatever it finds, with no era discrimination).
+case "$OUT" in
+  "$ROOT"|"$ROOT"/|"/"|"/home"|"/home/"|"$HOME"|"$HOME"/)
+    echo "refusing to clear OUT=$OUT" >&2
+    exit 2
+    ;;
+esac
+if [ -e "$OUT" ]; then rm -rf "$OUT"; fi
+mkdir -p "$OUT"
 
 run_eval() { # output-dir, profile-args...
   local outdir="$1"
@@ -48,6 +62,22 @@ assert_scored() { # scores-dir, label
   ')
 }
 
+# Gate the comparison on the machine-readable artifact, never on rendered
+# prose: comparisonTable() could reword "Nothing to compare" and a grep of
+# report.md would rot silently (eval-infra-20261210T152010).
+assert_comparable() { # scores-dir, label
+  local scores_dir="$1" label="$2"
+  (cd "$DRIVER" && SCORES="$scores_dir/scores.json" LABEL="$label" bun -e '
+    const fs = require("node:fs");
+    const report = JSON.parse(fs.readFileSync(process.env.SCORES, "utf8"));
+    if (!Array.isArray(report.comparison?.items) || report.comparison.items.length === 0) {
+      console.error(process.env.LABEL + ": comparison is empty - no scenario and variant shared with the baseline");
+      process.exit(1);
+    }
+    console.log(process.env.LABEL + ": " + report.comparison.items.length + " compared subject(s)");
+  ')
+}
+
 echo "── pass 1/4: baseline eval (single-profile mode) ──"
 run_eval "$OUT/baseline" --profile baseline
 
@@ -68,10 +98,7 @@ echo "── pass 4/4: score variants against the pooled baseline ──"
   --fixtures "$ROOT/fixtures" \
   --baseline "$OUT/baseline/scores")
 assert_scored "$OUT/branch/scores" "variants"
-if grep -q "Nothing to compare" "$OUT/branch/scores/report.md"; then
-  echo "variants: comparison is empty — no scenario and variant shared with the baseline" >&2
-  exit 1
-fi
+assert_comparable "$OUT/branch/scores" "variants"
 
 echo
 echo "Done. Reports:"

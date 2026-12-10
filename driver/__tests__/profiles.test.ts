@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 
 import { agentSettings, findProfile, parseProfile, profileDirs, ProfileError, type ServerAgent } from "../profiles.ts"
-import { extractTrajectory } from "../trajectory.ts"
+import { extractTrajectory, type SessionMessages } from "../trajectory.ts"
 
 function dirWith(files: Record<string, unknown>): string {
   const d = mkdtempSync(join(tmpdir(), "profiles-"))
@@ -72,7 +72,7 @@ describe("agentSettings", () => {
     { sessionID: "root", depth: 0, messages: [msg("root", "build")] },
     { sessionID: "c1", depth: 1, messages: [msg("c1", "divisor-guard")] },
     { sessionID: "c2", depth: 1, messages: [msg("c2", "cobalt-crush-dev")] },
-  ] as any)
+  ] as SessionMessages[])
 
   test("lists the resolved settings of each matching agent and each matching session's model", () => {
     const s = agentSettings(/^divisor-/, agents, trajectory)

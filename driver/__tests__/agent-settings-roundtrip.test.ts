@@ -20,6 +20,7 @@ import {
   type DriverOptions,
 } from "../opencode-driver.ts"
 import { repDir } from "../runs.ts"
+import type { PreinstallOptions } from "../plugin-deps.ts"
 import { executeFixture } from "../run-eval.ts"
 import { initDb } from "../store.ts"
 import {
@@ -29,15 +30,27 @@ import {
 } from "../trajectory.ts"
 
 /**
- * These tests drive the production executeFixture path, whose
- * best-effort plugin-dependency pre-install (preinstallPluginDeps ->
- * npm install into the runner's OpenCode config dirs) costs seconds
- * of real wall-clock on CI: one CI run's failed npm attempt pushed
- * the first test to 5784.63ms, past bun's 5000ms per-test default.
- * 30s is half the fixture's own 60s run budget and still bounded
- * against hangs.
+ * These tests drive the production executeFixture path, sandboxing its
+ * best-effort plugin-dependency pre-install (preinstallPluginDeps)
+ * through the threaded {env, home, run} seam: OpenCode config dirs
+ * resolve inside a throwaway mkdtemp and the runner returns canned
+ * results, so no test spawns a subprocess or writes machine-global
+ * state. Before that seam the tests paid real `opencode --version` /
+ * `npm install` latency — one CI run's failed npm attempt pushed a
+ * test to 5784.63ms, past bun's 5000ms per-test default. The 30s
+ * timeout is kept as defense-in-depth, not as the isolation.
  */
 const ROUNDTRIP_TIMEOUT_MS = 30_000
+
+/** Sandboxed pre-install options: all config dirs land in a temp home; the runner spawns nothing. */
+function sandboxedPreinstall(): Pick<PreinstallOptions, "env" | "home" | "run"> {
+  const home = mkdtempSync(join(tmpdir(), "eval-agent-settings-home-"))
+  return {
+    env: { XDG_CONFIG_HOME: join(home, ".config"), OPENCODE_DISABLE_PROJECT_CONFIG: "1" },
+    home,
+    run: () => ({ status: 0, stdout: "1.0.0\n", stderr: "" }),
+  }
+}
 
 // ── Stub fixtures ────────────────────────────────────────────
 
@@ -180,6 +193,7 @@ test("FR-009: agent_settings round-trips stubbed agents and sessions into run.js
     /^divisor-/,
     null,
     (opts) => new StubDriver(opts, { trajectory, agents: stubAgents }),
+    sandboxedPreinstall(),
   )
   db.close()
 
@@ -257,6 +271,7 @@ test("FR-009: a recording failure never fails the run (best-effort contract)", a
         agents: stubAgents,
         failListing: true,
       }),
+    sandboxedPreinstall(),
   )
   db.close()
 
@@ -286,6 +301,7 @@ test("FR-009: profile_path round-trips into run.json; a null record_agents recor
     null,
     "/profiles/reviewers-t07.json",
     (opts) => new StubDriver(opts, { trajectory, agents: stubAgents }),
+    sandboxedPreinstall(),
   )
   db.close()
 

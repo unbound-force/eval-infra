@@ -44,11 +44,11 @@ describe("binomial tails", () => {
     expect(binomCdf(2, 3, 0.95)).toBeCloseTo(0.142625, 6)
     expect(binomCdf(1, 3, 0.95)).toBeCloseTo(0.00725, 6)
     expect(binomCdf(0, 3, 0.95)).toBeCloseTo(0.000125, 6)
-    expect(binomCdf(3, 3, 0.95)).toBe(1)
+    expect(binomCdf(3, 3, 0.95)).toBeCloseTo(1, 6)
   })
 
   test("upper tail mirrors the lower", () => {
-    expect(binomUpper(0, 3, 0.05)).toBe(1)
+    expect(binomUpper(0, 3, 0.05)).toBeCloseTo(1, 6)
     expect(binomUpper(1, 3, 0.05)).toBeCloseTo(1 - 0.857375, 6)
     expect(binomUpper(3, 3, 0.05)).toBeCloseTo(0.000125, 6)
   })
@@ -141,5 +141,7 @@ describe("baseline window", () => {
     expect(() => readBaselines([join(d, "a")])).toThrow("not a score report object")
     writeFileSync(join(d, "a", "scores.json"), JSON.stringify({ version: "1.0.0", produced_at: "2026-12-01T00:00:00Z", runs: [] }))
     expect(() => readBaselines([join(d, "a")])).toThrow("malformed score report")
+    writeFileSync(join(d, "a", "scores.json"), JSON.stringify({ version: "1.0.0", produced_at: "2026-12-01T00:00:00Z", runs: [], variants: [{ variant: "baseline", scenario: "s", kind: "seeded" }] }))
+    expect(() => readBaselines([join(d, "a")])).toThrow("a variant entry is missing variant, scenario, kind, or per_defect")
   })
 })

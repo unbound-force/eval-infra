@@ -59,7 +59,7 @@ import {
 } from "./assertions.ts"
 import { extractTrajectory, type Trajectory } from "./trajectory.ts"
 import { gitStatus, prepareWorkdir, readStubLog, withEnv } from "./workdir.ts"
-import { preinstallPluginDeps } from "./plugin-deps.ts"
+import { preinstallPluginDeps, type PreinstallOptions } from "./plugin-deps.ts"
 import { ANSWER_KEY_FILE, AnswerKeyError, loadAnswerKey } from "./answer-key.ts"
 import { parsePositiveInt, repDir, writeRunRecord } from "./runs.ts"
 import { agentSettings, findProfile, profileDirs, ProfileError, type AgentSettings, type Profile } from "./profiles.ts"
@@ -291,7 +291,7 @@ function loadProfile(profileName: string, args: CliArgs): Profile | null {
     return findProfile(profileName, profileDirs(args.profilesDir, import.meta.dir))
   } catch (err) {
     if (!(err instanceof ProfileError)) throw err
-    log(err.message)
+    console.error(err.message)
     process.exit(2)
   }
 }
@@ -388,6 +388,11 @@ export async function executeFixture(
   driverFactory: (opts: DriverOptions) => OpencodeDriver = (
     opts: DriverOptions,
   ) => new OpencodeDriver(opts),
+  // Test seam (TC-002): the plugin-dependency pre-install's env/home/runner
+  // are injectable so contract tests sandbox it (mkdtemp config dirs, no
+  // subprocess) instead of paying real npm latency against machine-global
+  // directories. Production call sites use the defaults.
+  preinstall?: Pick<PreinstallOptions, "env" | "home" | "run">,
 ): Promise<FixtureOutcome> {
   const activeProfile = profileOverride ?? args.profile
   const fixtureName = basename(fixtureDir)
@@ -475,7 +480,11 @@ export async function executeFixture(
     // OpenCode's own install of its plugin dependency can exhaust a CI
     // runner's memory on a cold npm cache (eval-infra#51); npm does it
     // in seconds, and OpenCode then skips it.
-    preinstallPluginDeps({ projectDir: prepared.projectDir, log: (msg) => log(`[${fixtureName}] ${msg}`) })
+    preinstallPluginDeps({
+      projectDir: prepared.projectDir,
+      log: (msg) => log(`[${fixtureName}] ${msg}`),
+      ...(preinstall ?? {}),
+    })
     log(`[${fixtureName}] Starting driver...`)
     await driver.start()
 

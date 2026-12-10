@@ -151,6 +151,20 @@ export function readBaselines(dirs: string[]): ScoreReport[] {
     if (typeof report.produced_at !== "string" || !Array.isArray(report.runs) || !Array.isArray(report.variants)) {
       throw new Error(`baseline ${path}: malformed score report (produced_at, runs, or variants missing)`)
     }
+    // Variant-level fields the tallies dereference (tally/pool read
+    // variant, scenario, kind, per_defect): without this check a deeper
+    // gap surfaces later as a bare TypeError with no file context.
+    for (const v of report.variants) {
+      if (
+        v === null || typeof v !== "object" ||
+        typeof (v as Record<string, unknown>).variant !== "string" ||
+        typeof (v as Record<string, unknown>).scenario !== "string" ||
+        typeof (v as Record<string, unknown>).kind !== "string" ||
+        typeof (v as Record<string, unknown>).per_defect !== "object" || (v as Record<string, unknown>).per_defect === null
+      ) {
+        throw new Error(`baseline ${path}: malformed score report (a variant entry is missing variant, scenario, kind, or per_defect)`)
+      }
+    }
     return report as unknown as ScoreReport
   })
 }

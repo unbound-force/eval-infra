@@ -66,11 +66,19 @@ of the run is compared with that pool, at a rate clamped to `--clamp`
 `--alpha` (default 0.05), false blocks when P(X >= k) is. With a
 perfect baseline and 3 runs, 2/3 is not flagged and 1/3 is.
 
+Code comments around the pooled-baseline comparison cite `FR-###`,
+`T###`, and `R#` ids from spec 037 ("compare variants against a pooled
+baseline", US2). That spec is authored and tracked outside this
+repository — `specs/` here holds only `001-eval-infra-tooling` — so the
+citations are intent references, not paths to in-repo documents.
+
 A profile may hold `record_agents`, a regex over agent names: each
 run then stores the matching agents' resolved settings (temperature,
 model, prompt hash, ...) and each matching session's model in
-`run.json` `agent_settings`. `--profiles-dir DIR` is searched before
-`profiles/`. The report notes variants whose round-one findings were
+`run.json` `agent_settings`. Lookup searches `--profiles-dir DIR` first,
+then the profile directories in order: the driver's own `profiles/`, then
+`profiles/` under the working directory and its parent. The report notes
+variants whose round-one findings were
 identical in every rep when at least one finding was raised — zero
 findings in every rep is the expected clean-scenario outcome and never
 triggers the note: their settings may not have reached the reviewers.

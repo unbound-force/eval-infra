@@ -28,6 +28,17 @@ import {
   type Trajectory,
 } from "../trajectory.ts"
 
+/**
+ * These tests drive the production executeFixture path, whose
+ * best-effort plugin-dependency pre-install (preinstallPluginDeps ->
+ * npm install into the runner's OpenCode config dirs) costs seconds
+ * of real wall-clock on CI: one CI run's failed npm attempt pushed
+ * the first test to 5784.63ms, past bun's 5000ms per-test default.
+ * 30s is half the fixture's own 60s run budget and still bounded
+ * against hangs.
+ */
+const ROUNDTRIP_TIMEOUT_MS = 30_000
+
 // ── Stub fixtures ────────────────────────────────────────────
 
 function msg(agent: string) {
@@ -224,7 +235,7 @@ test("FR-009: agent_settings round-trips stubbed agents and sessions into run.js
     depth: 1,
     model: "enmaas/glm-5",
   })
-})
+}, ROUNDTRIP_TIMEOUT_MS)
 
 test("FR-009: a recording failure never fails the run (best-effort contract)", async () => {
   const fixtureDir = makeFixture()
@@ -258,7 +269,7 @@ test("FR-009: a recording failure never fails the run (best-effort contract)", a
 
   expect(record.exit_status).toBe("success")
   expect(record.agent_settings).toBeUndefined()
-})
+}, ROUNDTRIP_TIMEOUT_MS)
 
 test("FR-009: profile_path round-trips into run.json; a null record_agents records nothing", async () => {
   const fixtureDir = makeFixture()
@@ -287,4 +298,4 @@ test("FR-009: profile_path round-trips into run.json; a null record_agents recor
 
   expect(record.profile_path).toBe("/profiles/reviewers-t07.json")
   expect(record.agent_settings).toBeUndefined()
-})
+}, ROUNDTRIP_TIMEOUT_MS)

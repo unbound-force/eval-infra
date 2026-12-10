@@ -56,6 +56,7 @@ import {
 } from "./assertions.ts"
 import { extractTrajectory, type Trajectory } from "./trajectory.ts"
 import { gitStatus, prepareWorkdir, readStubLog, withEnv } from "./workdir.ts"
+import { preinstallPluginDeps } from "./plugin-deps.ts"
 import { ANSWER_KEY_FILE, AnswerKeyError, loadAnswerKey } from "./answer-key.ts"
 import { parsePositiveInt, repDir, writeRunRecord } from "./runs.ts"
 
@@ -415,6 +416,10 @@ async function executeFixture(
   // Server env carries PATH stubs and setup variables
   await withEnv(prepared.env, async () => {
   try {
+    // OpenCode's own install of its plugin dependency can exhaust a CI
+    // runner's memory on a cold npm cache (eval-infra#51); npm does it
+    // in seconds, and OpenCode then skips it.
+    preinstallPluginDeps({ projectDir: prepared.projectDir, log: (msg) => log(`[${fixtureName}] ${msg}`) })
     log(`[${fixtureName}] Starting driver...`)
     await driver.start()
 

@@ -12,7 +12,12 @@ that changes to its agents and commands don't quietly cost more or do worse.
 
 For each fixture, the driver (`driver/`, TypeScript on [bun](https://bun.sh)):
 
-1. Starts an OpenCode server and runs the fixture's command with its prompt.
+1. Installs `@opencode-ai/plugin` with npm into each OpenCode config directory
+   that lacks it, then starts an OpenCode server and runs the fixture's
+   command with its prompt. OpenCode would install the package itself, but on
+   a cold npm cache its installer can use enough memory to kill a CI runner
+   ([#51](https://github.com/unbound-force/eval-infra/issues/51)). If npm
+   fails, the driver logs it and OpenCode installs the package as before.
 2. Answers the command's questions, from built-in patterns plus the fixture's
    own `answers.yaml`.
 3. Records tokens (input, output, reasoning, cache), cost, turns, tool calls
@@ -137,7 +142,7 @@ pull requests are compared against it.
 
 ## Run it locally
 
-You need bun, the OpenCode CLI at the driver's SDK version, and an opencode
+You need bun, npm, the OpenCode CLI at the driver's SDK version, and an opencode
 config with an EnMaaS provider and the model you run, in
 `~/.config/opencode/opencode.json` (or under `$XDG_CONFIG_HOME`). The driver's
 server ignores `OPENCODE_CONFIG_CONTENT`.

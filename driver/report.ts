@@ -135,12 +135,12 @@ function comparisonTable(c: Comparison): string[] {
   const flagged = c.items.filter((i) => i.flag === "regression")
   const lines = ["## Comparison with the baseline", "",
     `Baseline: variant \`${c.baseline_variant}\` pooled over ${c.baselines.length} report(s) (window ${c.window}): ${c.baselines.map((b) => `${b.produced_at.slice(0, 10)} \`${short(b.git_sha)}\``).join(", ") || "none"}.`,
-    `A subject is flagged when the one-sided binomial probability of the branch's count, at the clamped baseline rate [${c.clamp.join(", ")}], is below ${c.alpha}: fewer hits for a defect, more false blocks for a clean scenario.`,
+    `A subject is flagged when the one-sided binomial probability of the branch's count, at the clamped baseline rate [${c.clamp.join(", ")}], is below ${c.alpha}: fewer hits for a defect (found at all, or found at CRITICAL or HIGH), more false blocks for a clean scenario.`,
     "", flagged.length > 0 ? `**${flagged.length} regression(s) flagged.**` : "No regression flagged.", ""]
   if (c.items.length === 0) return [...lines, "Nothing to compare: no scenario and variant shared with the baseline.", ""]
-  lines.push("| Variant | Scenario | Subject | Baseline | Rate used | Branch | p | Flag |", "|---|---|---|---|---|---|---|---|")
+  lines.push("| Variant | Scenario | Subject | Measure | Baseline | Rate used | Branch | p | Flag |", "|---|---|---|---|---|---|---|---|---|")
   for (const i of c.items) {
-    lines.push(`| ${i.variant} | ${i.scenario} | ${i.subject} | ${i.baseline_hits}/${i.baseline_runs} | ${pct(i.baseline_rate)} | ${i.branch_hits}/${i.branch_runs} | ${i.p_value < 0.001 ? i.p_value.toExponential(1) : i.p_value.toFixed(3)} | ${i.flag === "regression" ? "**regression**" : "none"} |`)
+    lines.push(`| ${i.variant} | ${i.scenario} | ${i.subject} | ${i.measure ?? "hit"} | ${i.baseline_hits}/${i.baseline_runs} | ${pct(i.baseline_rate)} | ${i.branch_hits}/${i.branch_runs} | ${i.p_value < 0.001 ? i.p_value.toExponential(1) : i.p_value.toFixed(3)} | ${i.flag === "regression" ? "**regression**" : "none"} |`)
   }
   lines.push("")
   return lines

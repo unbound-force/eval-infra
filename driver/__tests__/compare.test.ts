@@ -10,12 +10,12 @@ import type { RunScore } from "../scoring.ts"
 
 /**
  * A report with one seeded scenario (defect S1) and one clean scenario.
- * seeded[i] says whether rep i hit S1; blocks[i] whether rep i of the
- * clean scenario was a false block.
+ * seeded[i] says whether rep i hit S1, at `severity`; blocks[i] whether
+ * rep i of the clean scenario was a false block.
  */
-function report(variant: string, seeded: boolean[], blocks: boolean[], producedAt = "2026-12-01T00:00:00Z", extra: RunScore[] = []): ScoreReport {
+function report(variant: string, seeded: boolean[], blocks: boolean[], producedAt = "2026-12-01T00:00:00Z", extra: RunScore[] = [], severity = "HIGH"): ScoreReport {
   const runs: RunScore[] = [
-    ...seeded.map((hit, i) => ({ variant, scenario: "recall-seeded", rep: i + 1, validity: "valid", hits: (hit ? { S1: "HIGH" } : {}) as RunScore["hits"], cost_usd: 0, duration_s: 0 })),
+    ...seeded.map((hit, i) => ({ variant, scenario: "recall-seeded", rep: i + 1, validity: "valid", hits: (hit ? { S1: severity } : {}) as RunScore["hits"], cost_usd: 0, duration_s: 0 })),
     ...blocks.map((fb, i) => ({ variant, scenario: "recall-clean", rep: i + 1, validity: "valid", false_block: fb, cost_usd: 0, duration_s: 0 })),
     ...extra,
   ]
@@ -67,14 +67,28 @@ describe("compare", () => {
     for (const [hits, p, flag] of [[2, 0.142625, "none"], [1, 0.00725, "regression"], [0, 0.000125, "regression"]] as const) {
       const branch = report("baseline", [...all(hits, true), ...all(3 - hits, false)], [])
       const [item] = compare(branch, baselines, DEFAULT_COMPARE).items
-      expect(item).toMatchObject({ variant: "baseline", scenario: "recall-seeded", subject: "S1", baseline_hits: 9, baseline_runs: 9, baseline_rate: 0.95, branch_hits: hits, branch_runs: 3, flag })
+      expect(item).toMatchObject({ variant: "baseline", scenario: "recall-seeded", subject: "S1", measure: "hit", baseline_hits: 9, baseline_runs: 9, baseline_rate: 0.95, branch_hits: hits, branch_runs: 3, flag })
       expect(item.p_value).toBeCloseTo(p, 6)
     }
   })
 
   test("an unchanged council at 3/3 never flags", () => {
     const c = compare(report("baseline", all(3, true), all(3, false)), baselines, DEFAULT_COMPARE)
-    expect(c.items.map((i) => i.flag)).toEqual(["none", "none"])
+    expect(c.items.map((i) => `${i.subject}/${i.measure}:${i.flag}`)).toEqual(["false-block/false-block:none", "S1/hit:none", "S1/blocking:none"])
+  })
+
+  test("a defect still found but no longer blocked on is flagged on blocking only (SC-004)", () => {
+    const branch = report("weak", all(3, true), [], undefined, [], "MEDIUM")
+    const c = compare(branch, baselines, DEFAULT_COMPARE)
+    expect(c.items.map((i) => `${i.measure}:${i.branch_hits}/${i.branch_runs}:${i.flag}`)).toEqual(["hit:3/3:none", "blocking:0/3:regression"])
+    expect(c.items[1].p_value).toBeCloseTo(binomCdf(0, 3, 0.95), 9)
+  })
+
+  test("CRITICAL counts as blocking; a baseline that never blocked cannot regress", () => {
+    expect(compare(report("b", all(3, true), [], undefined, [], "CRITICAL"), baselines, DEFAULT_COMPARE).items.every((i) => i.flag === "none")).toBe(true)
+    const lowBase = [report("baseline", all(3, true), [], undefined, [], "LOW")]
+    const c = compare(report("b", all(3, true), [], undefined, [], "LOW"), lowBase, DEFAULT_COMPARE)
+    expect(c.items.find((i) => i.measure === "blocking")).toMatchObject({ baseline_hits: 0, baseline_rate: 0.05, branch_hits: 0, flag: "none" })
   })
 
   test("false blocks use the upper tail", () => {
@@ -89,7 +103,7 @@ describe("compare", () => {
     const branch = { ...report("weak", all(3, false), []), variants: [...report("weak", all(3, false), []).variants, ...report("baseline", all(3, true), []).variants] }
     branch.runs.push(...report("baseline", all(3, true), []).runs)
     const c = compare(branch, baselines, DEFAULT_COMPARE)
-    expect(c.items.map((i) => `${i.variant}:${i.flag}`)).toEqual(["baseline:none", "weak:regression"])
+    expect(c.items.map((i) => `${i.variant}/${i.measure}:${i.flag}`)).toEqual(["baseline/hit:none", "baseline/blocking:none", "weak/hit:regression", "weak/blocking:regression"])
   })
 
   test("alpha and clamp are configurable", () => {
@@ -101,7 +115,8 @@ describe("compare", () => {
   test("subjects missing from either side are left out; excluded runs do not count", () => {
     const excluded: RunScore = { variant: "baseline", scenario: "recall-seeded", rep: 4, validity: "excluded:no-trajectory", cost_usd: 0, duration_s: 0 }
     const branch = report("baseline", all(3, true), [], undefined, [excluded])
-    expect(tally(branch, "baseline").get("recall-seeded\u0000S1")).toEqual({ hits: 3, runs: 3 })
+    expect(tally(branch, "baseline").get("recall-seeded\u0000S1\u0000hit")).toEqual({ hits: 3, runs: 3 })
+    expect(tally(branch, "baseline").get("recall-seeded\u0000S1\u0000blocking")).toEqual({ hits: 3, runs: 3 })
     expect(compare(branch, [report("baseline", [], all(3, false))], DEFAULT_COMPARE).items).toEqual([])
   })
 })
@@ -115,7 +130,7 @@ describe("baseline window", () => {
       report("baseline", [true, true, false], [], "2026-11-02T00:00:00Z"),
     ]
     expect(lastWindow(reports, 3).map((r) => r.produced_at)).toEqual(["2026-11-02T00:00:00Z", "2026-11-03T00:00:00Z", "2026-11-04T00:00:00Z"])
-    expect(pool(lastWindow(reports, 3), "baseline").get("recall-seeded\u0000S1")).toEqual({ hits: 3, runs: 9 })
+    expect(pool(lastWindow(reports, 3), "baseline").get("recall-seeded\u0000S1\u0000hit")).toEqual({ hits: 3, runs: 9 })
     const c = compare(report("baseline", all(3, true), []), reports, { ...DEFAULT_COMPARE, window: 2 })
     expect(c.baselines.map((b) => b.produced_at)).toEqual(["2026-11-03T00:00:00Z", "2026-11-04T00:00:00Z"])
     expect(c.items[0]).toMatchObject({ baseline_hits: 1, baseline_runs: 6 })

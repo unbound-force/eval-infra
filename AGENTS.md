@@ -66,9 +66,12 @@ cd driver && bun run score --in OUT --out OUT/scores --baseline B1 --baseline B2
 ```
 
 `--baseline` takes score directories of earlier scheduled runs. The
-last `--window` (default 3) by `produced_at` are pooled per scenario
-and subject: a planted defect's hits, or a clean scenario's false
-blocks, of `--baseline-variant` (default `baseline`). Every variant
+last `--window` (default 3) by `produced_at` are pooled per scenario,
+subject and measure: a planted defect's hits (`hit`), its hits rated
+CRITICAL or HIGH (`blocking`), or a clean scenario's false blocks
+(`false-block`), of `--baseline-variant` (default `baseline`). The
+`blocking` measure catches a council that still finds a defect but no
+longer blocks on it (spec 037 SC-004). Every variant
 of the run is compared with that pool, at a rate clamped to `--clamp`
 (default `0.05,0.95`): a defect is flagged when P(X <= k) is below
 `--alpha` (default 0.05), false blocks when P(X >= k) is. With a

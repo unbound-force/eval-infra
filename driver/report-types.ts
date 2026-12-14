@@ -26,11 +26,19 @@ export interface CompareOptions {
   baselineVariant: string
 }
 
+/**
+ * What a comparison item counts: runs that found the defect (`hit`),
+ * runs that found it at CRITICAL or HIGH (`blocking`), or false blocks
+ * on a clean scenario (`false-block`).
+ */
+export type ComparisonMeasure = "hit" | "blocking" | "false-block"
+
 export interface ComparisonItem {
   variant: string
   scenario: string
   /** Defect id, or "false-block" for a clean scenario. */
   subject: string
+  measure: ComparisonMeasure
   baseline_hits: number
   baseline_runs: number
   /** Pooled baseline rate after clamping. */

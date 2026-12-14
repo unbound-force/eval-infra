@@ -225,12 +225,12 @@ describe("baseline comparison", () => {
     score(parseScoreArgs(["--in", out, "--out", dest, "--baseline", base]), null)
     const report: ScoreReport = JSON.parse(readFileSync(join(dest, "scores.json"), "utf-8"))
     expect(report.comparison!.baselines).toEqual([{ produced_at: "2026-11-01T00:00:00.000Z", git_sha: "a".repeat(40) }])
-    expect(report.comparison!.items.map((i) => i.subject)).toEqual(["S1", "S2", "S3", "S4", "S5"])
+    expect(report.comparison!.items.map((i) => `${i.subject}/${i.measure}`)).toEqual(["S1", "S2", "S3", "S4", "S5"].flatMap((d) => [`${d}/hit`, `${d}/blocking`]))
     expect(report.comparison!.items.every((i) => i.flag === "none")).toBe(true)
     const md = readFileSync(join(dest, "report.md"), "utf-8")
     expect(md).toContain("## Comparison with the baseline")
     expect(md).toContain("No regression flagged.")
-    expect(md).toContain("| baseline | recall-seeded | S1 | 3/3 | 95% | 3/3 |")
+    expect(md).toContain("| baseline | recall-seeded | S1 | hit | 3/3 | 95% | 3/3 |")
   })
 
   test("a baseline directory without scores.json is invalid input", () => {
@@ -268,7 +268,7 @@ describe("report rendering", () => {
   })
 
   const item = (over: Partial<ComparisonItem>): ComparisonItem => ({
-    variant: "weak", scenario: "recall-seeded", subject: "S1",
+    variant: "weak", scenario: "recall-seeded", subject: "S1", measure: "hit",
     baseline_hits: 9, baseline_runs: 9, baseline_rate: 0.95, branch_hits: 0, branch_runs: 3,
     p_value: 0.0002, flag: "regression",
     ...over,
@@ -294,7 +294,7 @@ describe("report rendering", () => {
     expect(md).toContain("**regression**")
     expect(md).toContain("2.0e-4") // a p below 0.001 renders exponentially
     expect(md).toContain("0.143") // 0.142625 renders to three decimals
-    expect(md).toContain("| weak | recall-seeded | S1 | 9/9 | 95% | 0/3 |")
+    expect(md).toContain("| weak | recall-seeded | S1 | hit | 9/9 | 95% | 0/3 |")
   })
 
   test("an empty comparison says nothing was shared with the baseline", () => {

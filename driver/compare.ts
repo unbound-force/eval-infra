@@ -2,7 +2,9 @@
  * Compare a suite run with a pooled baseline (spec 037 R5, FR-011, FR-012).
  *
  * The baseline pools the last `window` score reports (by produced_at),
- * per scenario and subject: a planted defect's hit count, or the
+ * per scenario, subject and measure: a planted defect's hit count
+ * (`hit`), its hits rated CRITICAL or HIGH (`blocking`, so a council that
+ * still finds a defect but no longer blocks on it is caught), or the
  * false-block count on a clean scenario. The pooled rate p is clamped to
  * [lo, hi]. A branch with k hits in n runs is flagged when the one-sided
  * binomial probability is below alpha: P(X <= k | n, p) for a defect,
@@ -12,15 +14,16 @@
 import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 
-import type { CompareOptions, Comparison, ComparisonItem, ScoreReport } from "./report-types.ts"
+import { BLOCKING } from "./scoring.ts"
+import type { CompareOptions, Comparison, ComparisonItem, ComparisonMeasure, ScoreReport } from "./report-types.ts"
 
-export type { CompareOptions, Comparison, ComparisonItem } from "./report-types.ts"
+export type { CompareOptions, Comparison, ComparisonItem, ComparisonMeasure } from "./report-types.ts"
 
 // ── Types ────────────────────────────────────────────────────
 
 export const DEFAULT_COMPARE: CompareOptions = { window: 3, alpha: 0.05, clamp: [0.05, 0.95], baselineVariant: "baseline" }
 
-/** Hit and run counts per scenario and subject. */
+/** Hit and run counts per scenario, subject and measure. */
 type Tally = Map<string, { hits: number; runs: number }>
 
 // ── Binomial ─────────────────────────────────────────────────
@@ -56,24 +59,35 @@ export function clampRate(p: number, [lo, hi]: [number, number]): number {
 
 // ── Tallies ──────────────────────────────────────────────────
 
-const subjectKey = (scenario: string, subject: string) => `${scenario}\u0000${subject}`
+const subjectKey = (scenario: string, subject: string, measure: ComparisonMeasure) =>
+  `${scenario}\u0000${subject}\u0000${measure}`
+
+/** Report order within a subject: found before blocked on. */
+const MEASURE_ORDER: Record<ComparisonMeasure, number> = { hit: 0, blocking: 1, "false-block": 2 }
 
 /**
  * Hit and run counts of one variant in one report: valid runs only,
- * per planted defect on seeded scenarios and false blocks on clean ones.
+ * per planted defect (found, and found at CRITICAL or HIGH) on seeded
+ * scenarios and false blocks on clean ones.
  */
 export function tally(report: ScoreReport, variant: string): Tally {
   const out: Tally = new Map()
-  const add = (scenario: string, subject: string, hit: boolean) => {
-    const k = subjectKey(scenario, subject)
+  const add = (scenario: string, subject: string, measure: ComparisonMeasure, hit: boolean) => {
+    const k = subjectKey(scenario, subject, measure)
     const t = out.get(k) ?? { hits: 0, runs: 0 }
     out.set(k, { hits: t.hits + (hit ? 1 : 0), runs: t.runs + 1 })
   }
   for (const v of report.variants.filter((v) => v.variant === variant)) {
     const valid = report.runs.filter((r) => r.variant === variant && r.scenario === v.scenario && r.validity === "valid")
     for (const r of valid) {
-      if (v.kind === "clean") add(v.scenario, "false-block", r.false_block === true)
-      else for (const id of Object.keys(v.per_defect)) add(v.scenario, id, r.hits?.[id] !== undefined)
+      if (v.kind === "clean") add(v.scenario, "false-block", "false-block", r.false_block === true)
+      else {
+        for (const id of Object.keys(v.per_defect)) {
+          const severity = r.hits?.[id]
+          add(v.scenario, id, "hit", severity !== undefined)
+          add(v.scenario, id, "blocking", severity !== undefined && BLOCKING.has(severity))
+        }
+      }
     }
   }
   return out
@@ -109,14 +123,17 @@ export function compare(report: ScoreReport, baselines: ScoreReport[], opts: Com
   const items: ComparisonItem[] = []
   const variants = [...new Set(report.variants.map((v) => v.variant))].sort()
   for (const variant of variants) {
-    for (const [k, b] of [...tally(report, variant)].sort(([a], [c]) => a.localeCompare(c))) {
+    const entries = [...tally(report, variant)].map(([k, t]) => {
+      const [scenario, subject, measure] = k.split("\u0000") as [string, string, ComparisonMeasure]
+      return { k, scenario, subject, measure, t }
+    }).sort((a, b) => a.scenario.localeCompare(b.scenario) || a.subject.localeCompare(b.subject) || MEASURE_ORDER[a.measure] - MEASURE_ORDER[b.measure])
+    for (const { k, scenario, subject, measure, t: b } of entries) {
       const pooled = base.get(k)
       if (!pooled || pooled.runs === 0 || b.runs === 0) continue
-      const [scenario, subject] = k.split("\u0000")
       const rate = clampRate(pooled.hits / pooled.runs, opts.clamp)
-      const p_value = subject === "false-block" ? binomUpper(b.hits, b.runs, rate) : binomCdf(b.hits, b.runs, rate)
+      const p_value = measure === "false-block" ? binomUpper(b.hits, b.runs, rate) : binomCdf(b.hits, b.runs, rate)
       items.push({
-        variant, scenario, subject,
+        variant, scenario, subject, measure,
         baseline_hits: pooled.hits, baseline_runs: pooled.runs, baseline_rate: rate,
         branch_hits: b.hits, branch_runs: b.runs,
         p_value, flag: p_value < opts.alpha ? "regression" : "none",

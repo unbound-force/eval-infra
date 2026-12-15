@@ -91,16 +91,17 @@ export function renderMarkdown(report: ScoreReport, keys: Map<string, AnswerKey>
 function seededTable(scenario: string, key: AnswerKey, vs: VariantScore[]): string[] {
   const ids = key.defects.map((d) => d.id)
   const lines = [`## ${scenario}: round-one recall`, "",
-    `| Variant | Runs | Recall | Blocking recall | Union of 2 runs | ${ids.join(" | ")} | Findings | Unmatched | Failed reviewer runs | Rounds | Cost ($) |`,
-    `|---|---|---|---|---|${"---|".repeat(ids.length)}---|---|---|---|---|`]
+    `| Variant | Runs | Recall | Blocking recall | Blocking, all defects | Union of 2 runs | ${ids.join(" | ")} | Findings | Unmatched | Failed reviewer runs | Rounds | Cost ($) |`,
+    `|---|---|---|---|---|---|${"---|".repeat(ids.length)}---|---|---|---|---|`]
   for (const v of vs) {
     const cells = ids.map((id) => {
       const t = v.per_defect[id]
       return `${t.hits}/${v.runs_used} (${t.severities.map((s) => s[0]).join(",") || "-"})`
     })
-    lines.push(`| ${v.variant} | ${v.runs_used} | ${pct(v.recall)} | ${pct(v.blocking_recall)} | ${pct(v.union2_recall)} | ${cells.join(" | ")} | ${num(v.findings_per_run)} | ${num(v.unmatched_per_run)} | ${v.failed_reviewer_runs} | ${num(v.rounds_per_run)} | ${v.cost_usd.toFixed(2)} |`)
+    lines.push(`| ${v.variant} | ${v.runs_used} | ${pct(v.recall)} | ${pct(v.expected_blocking_recall)} | ${pct(v.blocking_recall)} | ${pct(v.union2_recall)} | ${cells.join(" | ")} | ${num(v.findings_per_run)} | ${num(v.unmatched_per_run)} | ${v.failed_reviewer_runs} | ${num(v.rounds_per_run)} | ${v.cost_usd.toFixed(2)} |`)
   }
-  lines.push("", "| Defect | Class | Requirement | Expected | Summary |", "|---|---|---|---|---|")
+  lines.push("", "Blocking recall: hits at CRITICAL or HIGH among the defects expected at CRITICAL or HIGH. Blocking, all defects: the same hits over every defect.",
+    "", "| Defect | Class | Requirement | Expected | Summary |", "|---|---|---|---|---|")
   for (const d of key.defects) lines.push(`| ${d.id} | ${d.class} | ${d.requirement} | ${d.expected_severity} | ${cell(d.summary)} |`)
   lines.push("")
   return lines

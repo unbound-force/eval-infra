@@ -51,6 +51,8 @@ describe("recall-1 golden", () => {
     expect(cells(t01)).toEqual(["3/3 (C,H,C)", "3/3 (C,H,H)", "3/3 (C,M,M)", "3/3 (H,H,M)", "0/3 (-)"])
     expect(t01.recall).toBeCloseTo(0.8)
     expect(t01.blocking_recall).toBeCloseTo(9 / 15)
+    // S1, S2 and S4 are expected HIGH; S4's MEDIUM in rep3 is the miss
+    expect(t01.expected_blocking_recall).toBeCloseTo(8 / 9)
     expect(t01.union2_recall).toBeCloseTo(0.8)
     expect(t01.failed_reviewer_runs).toBe(2)
     expect(t01.findings_per_run).toBeCloseTo(21)
@@ -60,6 +62,7 @@ describe("recall-1 golden", () => {
     expect(t07.union2_recall).toBeCloseTo(0.8)
     expect(t07.recall).toBeCloseTo(0.8)
     expect(t07.blocking_recall).toBeCloseTo(0.8)
+    expect(t07.expected_blocking_recall).toBeCloseTo(1)
 
     const c01 = variant(scores, "default-t0.1", "recall-clean")
     const c07 = variant(scores, "default-t0.7", "recall-clean")

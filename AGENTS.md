@@ -52,6 +52,10 @@ stored with the runs, so a corrected key re-scores old runs.
 Round findings come from each depth-0 `dispatch_review_runs` call's
 metadata, which carries the complete consolidated list; the
 `consolidate_dispatch` summary is cut to 15 findings.
+Blocking recall (`expected_blocking_recall`) counts CRITICAL or
+HIGH hits among the defects a key expects at CRITICAL or HIGH;
+`blocking_recall` counts them over every defect, as the review-recall
+experiment did, and the golden test pins it to that report.
 Recall and false blocks score round one; every round feeds the
 fix-loop measures (`loop` per run, a fix-loop table per scenario that
 looped). A later-round finding is re-raised when an earlier round hit

@@ -260,7 +260,7 @@ test("a report with a comparison matches the schema's fields", () => {
 describe("report rendering", () => {
   const variantScore = (over: Partial<VariantScore>): VariantScore => ({
     variant: "", scenario: "", kind: "seeded", runs_used: 0, runs_excluded: [], per_defect: {},
-    recall: null, blocking_recall: null, union2_recall: null, false_block_rate: null,
+    recall: null, blocking_recall: null, expected_blocking_recall: null, union2_recall: null, false_block_rate: null,
     findings_per_run: null, blocking_per_run: null, unmatched_per_run: null,
     failed_reviewer_runs: 0, rounds_per_run: null, reraised_per_run: null, probed_runs: 0, incomplete_loops: 0, final_verdicts: {},
     identical_across_reps: false, cost_usd: 0, duration_s: 0,

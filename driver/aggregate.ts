@@ -30,6 +30,14 @@ export interface VariantScore {
   recall: number | null
   /** Mean share of defects hit at CRITICAL or HIGH by one run (seeded). */
   blocking_recall: number | null
+  /**
+   * Mean share of the defects the key expects at CRITICAL or HIGH that
+   * one run hit at CRITICAL or HIGH (seeded); null when the key expects
+   * none. blocking_recall counts every defect, so a council that rates
+   * each defect as expected still scores below 100% on it whenever the
+   * key expects some at MEDIUM or LOW.
+   */
+  expected_blocking_recall: number | null
   /** Mean recall of the union of two runs, over every pair (seeded); null with fewer than 2 runs. */
   union2_recall: number | null
   /** Share of runs with any CRITICAL or HIGH round-one finding (clean). */
@@ -92,6 +100,9 @@ export function aggregate(runs: RunScore[], key: AnswerKey): VariantScore {
   const recallOf = (r: RunScore) => Object.keys(r.hits ?? {}).filter((id) => ids.includes(id)).length / ids.length
   const blockingOf = (r: RunScore) =>
     Object.entries(r.hits ?? {}).filter(([id, sev]) => ids.includes(id) && BLOCKING.has(sev)).length / ids.length
+  const shouldBlock = key.defects.filter((d) => BLOCKING.has(d.expected_severity)).map((d) => d.id)
+  const expectedBlockingOf = (r: RunScore) =>
+    shouldBlock.filter((id) => BLOCKING.has(r.hits?.[id] ?? "")).length / shouldBlock.length
   const pairs = seeded ? unionPairs(valid, valid, ids, true) : []
 
   return {
@@ -103,6 +114,7 @@ export function aggregate(runs: RunScore[], key: AnswerKey): VariantScore {
     per_defect,
     recall: seeded ? mean(valid.map(recallOf)) : null,
     blocking_recall: seeded ? mean(valid.map(blockingOf)) : null,
+    expected_blocking_recall: seeded && shouldBlock.length > 0 ? mean(valid.map(expectedBlockingOf)) : null,
     union2_recall: seeded && pairs.length > 0 ? mean(pairs) : null,
     false_block_rate: seeded ? null : mean(valid.map((r) => (r.false_block ? 1 : 0))),
     findings_per_run: mean(valid.map((r) => r.findings ?? 0)),

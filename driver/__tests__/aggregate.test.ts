@@ -35,6 +35,7 @@ describe("aggregate", () => {
     })
     expect(v.recall).toBe(0.5)
     expect(v.blocking_recall).toBe((2 / 4 + 1 / 4) / 2)
+    expect(v.expected_blocking_recall).toBe(v.blocking_recall)
     expect(v.union2_recall).toBe(0.75)
     expect(v.false_block_rate).toBeNull()
     expect(v.findings_per_run).toBe(11.5)
@@ -44,6 +45,23 @@ describe("aggregate", () => {
     expect(v.incomplete_loops).toBe(1)
     expect(v.cost_usd).toBe(5)
     expect(v.duration_s).toBe(300)
+  })
+
+  test("expected blocking recall counts only defects the key expects to block", () => {
+    const mixed = validateAnswerKey({
+      version: "1.0.0", scenario: "s", kind: "seeded",
+      defects: [{ ...d("A"), expected_severity: "CRITICAL" }, d("B"), { ...d("C"), expected_severity: "MEDIUM" }, { ...d("D"), expected_severity: "LOW" }],
+    })
+    // Rated as expected: C at MEDIUM and D at LOW do not block
+    const asExpected = aggregate([r(1, { A: "CRITICAL", B: "HIGH", C: "MEDIUM", D: "LOW" })], mixed)
+    expect(asExpected.blocking_recall).toBe(0.5)
+    expect(asExpected.expected_blocking_recall).toBe(1)
+    // An over-rated C adds nothing; an under-rated B counts against
+    const v = aggregate([r(1, { A: "HIGH", B: "MEDIUM", C: "CRITICAL" }), r(2, { B: "HIGH" })], mixed)
+    expect(v.expected_blocking_recall).toBe((1 / 2 + 1 / 2) / 2)
+    const none = validateAnswerKey({ version: "1.0.0", scenario: "s", kind: "seeded", defects: [{ ...d("A"), expected_severity: "MEDIUM" }] })
+    expect(aggregate([r(1, { A: "HIGH" })], none).expected_blocking_recall).toBeNull()
+    expect(aggregate([r(1, {}, { scenario: "c" })], clean).expected_blocking_recall).toBeNull()
   })
 
   test("union of two is null with fewer than two runs; rates null with none", () => {

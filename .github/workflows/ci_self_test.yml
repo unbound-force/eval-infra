@@ -25,14 +25,14 @@ permissions: {}
 
 jobs:
   # code == 'false' only for PRs that touch nothing but Dewey learnings
-  # or a gh-hud toolkit rollout's .opencode/ files. Pushes, the
+  # or a toolkit rollout PR's .opencode/ files. Pushes, the
   # schedule and manual runs are always 'true'.
   scope:
     uses: jflowers/ship/.github/workflows/pr-scope.yml@89679f740f9a24b84eeb70d28ccefec616313f01 # v0.13.0
     permissions:
       contents: read
 
-  # A PR from a fork (gh-hud agents push to jflowers/uf-eval-infra) or
+  # A PR from a fork (automated agents push to jflowers/uf-eval-infra) or
   # from Dependabot gets no secrets, so the eval has no model key and
   # would only fail. It runs on same-repo PRs, pushes to main, the
   # schedule and by hand. "CI OK" (ci.yml) stays the required check.

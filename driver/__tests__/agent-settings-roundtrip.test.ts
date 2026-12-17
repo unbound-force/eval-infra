@@ -173,6 +173,7 @@ function runArgs(fixtureDir: string, output: string) {
     reps: 1,
     repIndex: 1,
     profilesDir: "",
+    port: 4096,
   }
 }
 
@@ -343,4 +344,30 @@ test("US3: presence probes are read from the workdir before cleanup and stored i
   expect(outcome.run.exit_status).toBe("success")
   const record = JSON.parse(readFileSync(join(repDir(outDir, "baseline", basename(fixtureDir), 1), "run.json"), "utf8")) as { probes?: Record<string, boolean> }
   expect(record.probes).toEqual({ A: false, B: true })
+}, ROUNDTRIP_TIMEOUT_MS)
+
+test("--port reaches the driver, so two evals can run on one machine", async () => {
+  const fixtureDir = makeFixture()
+  const outDir = mkdtempSync(join(tmpdir(), "eval-agent-settings-out-"))
+  const db = initDb(":memory:")
+  const trajectory = extractTrajectory(stubSessions)
+  let seenPort: number | undefined
+
+  await executeFixture(
+    fixtureDir,
+    { ...runArgs(fixtureDir, outDir), port: 4123 },
+    db,
+    undefined,
+    1,
+    null,
+    null,
+    (opts) => {
+      seenPort = opts.port
+      return new StubDriver(opts, { trajectory, agents: stubAgents })
+    },
+    sandboxedPreinstall(),
+  )
+  db.close()
+
+  expect(seenPort).toBe(4123)
 }, ROUNDTRIP_TIMEOUT_MS)

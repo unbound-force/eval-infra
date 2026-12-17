@@ -125,6 +125,8 @@ interface CliArgs {
   repIndex: number
   /** Directory searched for profiles before the driver's own profiles/. */
   profilesDir: string
+  /** Port for the OpenCode server; change it to run two evals at once. */
+  port: number
 }
 
 // ── Arg parsing ──────────────────────────────────────────────
@@ -158,6 +160,7 @@ function parseArgs(argv: string[]): CliArgs {
     reps: 1,
     repIndex: 1,
     profilesDir: "",
+    port: 4096,
   }
 
   for (let i = 0; i < argv.length; i++) {
@@ -236,6 +239,11 @@ function parseArgs(argv: string[]): CliArgs {
         break
       case "--rep-index":
         args.repIndex = parsePositiveInt("--rep-index", next)
+        i++
+        break
+      case "--port":
+        args.port = parsePositiveInt("--port", next)
+        if (args.port > 65535) throw new Error(`--port must be at most 65535, got ${args.port}`)
         i++
         break
       case "--profiles-dir":
@@ -461,6 +469,7 @@ export async function executeFixture(
   // Create and start driver
   const driver = driverFactory({
     projectDir: prepared.projectDir,
+    port: args.port,
     answerer: args.answerer,
     agent: args.agent || undefined,
     requiredTools: args.requireTools,

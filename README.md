@@ -173,6 +173,7 @@ The results land in `eval-out/runs.db` and `eval-out/eval-summary.md`.
 | `--agent <name>`                      | Agent to run the commands as.                                                   |
 | `--answerer plugin`                   | Let a plugin inside OpenCode answer questions, not the scripted answers.        |
 | `--require-tools <a,b>`               | Fail unless the server offers these tools.                                      |
+| `--port <n>`                          | Port for the OpenCode server (default 4096). Use another to run two evals at once. |
 | `--timeout <s>`                       | Override every fixture's timeout.                                               |
 | `--output <dir>`                      | Where `runs.db` and the summary go (default `eval-out`).                        |
 | `--dry-run`                           | List the fixtures and estimate their cost from past runs, without running them. |

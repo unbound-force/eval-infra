@@ -380,6 +380,25 @@ export class OpencodeDriver {
           continue
         }
 
+        // A delegated child (a subagent, or a session a plugin such as
+        // uf_delegate_command starts with a parent) asks through the same
+        // question tool. The server is this run's own, so every session on
+        // it belongs to the run: answer the child's questions with the same
+        // script, as an auto-answer plugin does in unattended runs.
+        // Without this a child's question waits until its parent gives up.
+        if (
+          this.answerer === "scripted" &&
+          (evtType === "question.asked" || evtType === "question.v2.asked") &&
+          props.sessionID &&
+          props.sessionID !== sessionID
+        ) {
+          const result = await this.handleQuestion(c, props, answerCtx)
+          if (result?.action === "bail") {
+            return { success: false, reason: result.reason }
+          }
+          continue
+        }
+
         // Filter to our session
         if (props.sessionID && props.sessionID !== sessionID) continue
 

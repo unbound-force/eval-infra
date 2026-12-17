@@ -131,3 +131,68 @@ describe("OpencodeDriver.stop", () => {
     }
   }, 30_000)
 })
+
+describe("OpencodeDriver.runCommand", () => {
+  /** A client double: scripted SSE events, recorded question replies. */
+  function fakeClient(events: unknown[]) {
+    const replies: Array<{ requestID: string; answers: string[][] }> = []
+    const client = {
+      event: {
+        subscribe: async () => ({
+          stream: (async function* () {
+            for (const e of events) yield e
+          })(),
+        }),
+      },
+      session: { command: () => Promise.resolve({}) },
+      question: {
+        reply: async (r: { requestID: string; answers: string[][] }) => {
+          replies.push(r)
+        },
+        reject: async () => {},
+      },
+    }
+    return { client, replies }
+  }
+
+  function childQuestion(sessionID: string) {
+    return {
+      type: "question.asked",
+      properties: {
+        id: "q-child",
+        sessionID,
+        questions: [{ header: "Commit approval", question: "Approve this commit message?", options: [{ label: "Approve and commit" }] }],
+      },
+    }
+  }
+
+  test("answers a delegated child's question with the scripted answers", async () => {
+    const { client, replies } = fakeClient([
+      { type: "session.status", properties: { sessionID: "root", status: { type: "busy" } } },
+      childQuestion("child"),
+      { type: "session.status", properties: { sessionID: "root", status: { type: "idle" } } },
+    ])
+    const driver = new OpencodeDriver({ projectDir: tempDir("eval-driver-q-") })
+    ;(driver as unknown as { client: unknown }).client = client
+
+    const result = await driver.runCommand("root", "finale-eval", "", { vars: {} })
+
+    expect(result.success).toBe(true)
+    expect(replies).toEqual([{ requestID: "q-child", answers: [["Approve"]] }])
+  })
+
+  test("leaves a child's question to the plugin in plugin mode", async () => {
+    const { client, replies } = fakeClient([
+      { type: "session.status", properties: { sessionID: "root", status: { type: "busy" } } },
+      childQuestion("child"),
+      { type: "session.status", properties: { sessionID: "root", status: { type: "idle" } } },
+    ])
+    const driver = new OpencodeDriver({ projectDir: tempDir("eval-driver-q-"), answerer: "plugin" })
+    ;(driver as unknown as { client: unknown }).client = client
+
+    const result = await driver.runCommand("root", "finale-eval", "", { vars: {} })
+
+    expect(result.success).toBe(true)
+    expect(replies).toEqual([])
+  })
+})

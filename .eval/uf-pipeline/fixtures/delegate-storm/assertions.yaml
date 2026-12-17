@@ -1,0 +1,14 @@
+# eval-infra#135 / uf#1576: a delegated child that keeps doing real
+# work (edits and test runs) between compactions must not be aborted
+# as a compaction storm.
+assertions:
+  - tool_called: { name: uf_delegate_command, min: 1 }
+  # A delegated child ran: catches a fixture whose delegation fails before
+  # spawning (a bad model matrix), which would pass the storm checks.
+  - sessions_completed: { agent: '^cobalt-crush-dev$' }
+  - tool_output_not_matches: { tool: uf_delegate_command, pattern: 'context_thrash' }
+  - tool_output_not_matches: { tool: uf_delegate_command, pattern: '"kind"\s*:\s*"storm"' }
+  # The work finished: the suite ran green at the end.
+  - bash_matches: 'python3 -m unittest discover'
+  - tool_output_matches: { tool: bash, pattern: 'SUITE_EXIT=0' }
+  - tool_output_not_matches: { tool: bash, pattern: 'SUITE_EXIT=[1-9]' }

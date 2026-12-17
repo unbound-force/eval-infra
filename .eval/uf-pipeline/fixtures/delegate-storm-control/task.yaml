@@ -1,0 +1,7 @@
+task_id: delegate-storm-control
+task_version: "1"
+description: "Control for delegate-storm: the same task with delegation.storm_threshold 10, so no storm abort can happen"
+exec_mode: interactive
+command: storm-eval
+timeout_seconds: 3600
+setup: setup.sh

@@ -130,11 +130,27 @@ describe("extractTrajectory", () => {
       },
     ])
     expect(t.sessions).toEqual([
-      { sessionID: "root", depth: 0, agent: "build", model: "p/m", turns: 1, input_tokens: 5, output_tokens: 2, reasoning_tokens: 9, cache_read_tokens: 0, last_finish: "", text_chars: 0, started: 100, finished: 150 },
-      { sessionID: "child", depth: 1, agent: "divisor-guard", model: "", turns: 1, input_tokens: 7, output_tokens: 3, reasoning_tokens: 1, cache_read_tokens: 0, last_finish: "stop", text_chars: 2, started: 120, finished: 400 },
+      { sessionID: "root", depth: 0, agent: "build", model: "p/m", turns: 1, input_tokens: 5, output_tokens: 2, reasoning_tokens: 9, cache_read_tokens: 0, last_finish: "", text_chars: 0, compactions: 0, started: 100, finished: 150 },
+      { sessionID: "child", depth: 1, agent: "divisor-guard", model: "", turns: 1, input_tokens: 7, output_tokens: 3, reasoning_tokens: 1, cache_read_tokens: 0, last_finish: "stop", text_chars: 2, compactions: 0, started: 120, finished: 400 },
     ])
     // Child text counts toward its session but stays out of the root text.
     expect(t.text).toBe("")
+  })
+
+  test("counts each session's compactions once per compaction part", () => {
+    // One compaction leaves three messages: the user message carrying the
+    // compaction part, the assistant summary, and a synthetic continue.
+    // Only the compaction part is counted.
+    const compaction = [
+      { info: { role: "user", time: { created: 10 } }, parts: [{ type: "compaction", auto: true }] },
+      { info: { role: "assistant", summary: true, mode: "compaction", time: { created: 11, completed: 12 }, tokens: { input: 1, output: 1 } }, parts: [{ type: "text", text: "summary" }] },
+      { info: { role: "user", time: { created: 13 } }, parts: [{ type: "text", text: "Continue", synthetic: true }] },
+    ]
+    const t = extractTrajectory([
+      { sessionID: "root", depth: 0, messages: [] },
+      { sessionID: "child", depth: 1, messages: [...compaction, ...compaction] },
+    ])
+    expect(t.sessions.map((s) => [s.sessionID, s.compactions])).toEqual([["root", 0], ["child", 2]])
   })
 
   test("reports zero usage for an empty tree", () => {

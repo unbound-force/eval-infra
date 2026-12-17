@@ -45,6 +45,13 @@ export interface SessionUsage {
   last_finish: string
   /** Characters of non-synthetic assistant text, trimmed; 0 means the session said nothing. */
   text_chars: number
+  /**
+   * Context compactions in the session: one per `compaction` part, the
+   * marker OpenCode adds to the user message that starts a compaction
+   * (auto or manual). The summary and continue messages that follow are
+   * not counted again.
+   */
+  compactions: number
   /** Epoch ms of the first message and of the last completed one. */
   started: number | null
   finished: number | null
@@ -103,7 +110,7 @@ export function extractTrajectory(sessions: SessionMessages[]): Trajectory {
     const su: SessionUsage = {
       sessionID: session.sessionID, depth: session.depth, agent: "", model: "",
       turns: 0, input_tokens: 0, output_tokens: 0, reasoning_tokens: 0, cache_read_tokens: 0,
-      last_finish: "", text_chars: 0, started: null, finished: null,
+      last_finish: "", text_chars: 0, compactions: 0, started: null, finished: null,
     }
     perSession.push(su)
     for (const message of session.messages) {
@@ -143,6 +150,8 @@ export function extractTrajectory(sessions: SessionMessages[]): Trajectory {
             output: typeof part.state?.output === "string" ? part.state.output : "",
             metadata: part.state?.metadata ?? null,
           })
+        } else if (part?.type === "compaction") {
+          su.compactions += 1
         } else if (part?.type === "text" && role === "assistant" && !part.synthetic) {
           const text = String(part.text ?? "")
           su.text_chars += text.trim().length

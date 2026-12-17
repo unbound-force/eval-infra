@@ -24,6 +24,7 @@ profiles/         # Config variant profiles (baseline, dcp-soft, dcp-aggressive)
 .eval/fixtures/   # Self-test fixtures
 .eval/profiles/   # Scenario variant profiles for the run.sh matrix
 .eval/run.sh      # End-to-end scenario driver (eval → score → compare)
+.eval/uf-pipeline/ # uf pipeline evals (storms, resumes); not in the self test
 .github/workflows/ # Reusable + self-test workflows
 specs/            # Speckit spec artifacts
 ```

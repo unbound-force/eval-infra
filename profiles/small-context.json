@@ -1,0 +1,16 @@
+{
+  "description": "Production model with its context capped at 44K tokens (output 8K), so a delegated child compacts within a short task. Used by the uf-pipeline evals (eval-infra#135) to reproduce compaction storms without a multi-hour run.",
+  "config_override": {
+    "model": "enmaas/rits/zai-org/glm-5-3",
+    "plugin": ["@angdrew/opencode-hashline-plugin"],
+    "provider": {
+      "enmaas": {
+        "models": {
+          "rits/zai-org/glm-5-3": {
+            "limit": { "context": 44000, "output": 8192 }
+          }
+        }
+      }
+    }
+  }
+}

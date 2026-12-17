@@ -1,0 +1,7 @@
+task_id: delegate-storm
+task_version: "1"
+description: A uf_delegate_command child fixes a failing test suite over ~30 tool calls under a small context; it must not be aborted as a compaction storm (uf#1576)
+exec_mode: interactive
+command: storm-eval
+timeout_seconds: 3600
+setup: setup.sh

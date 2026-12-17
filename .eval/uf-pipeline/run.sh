@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the uf-pipeline evals (eval-infra#135, #136) locally, the way the
+# Run the uf-pipeline evals (eval-infra#135, #136, #137) locally, the way the
 # reusable workflow runs them in CI: OpenCode gets a throwaway config
 # home holding only the EnMaaS provider, so your own plugins, agents and
 # context-pruning settings do not change the runtime under test.

@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Fake gh for the finale-ci-watch fixture (eval-infra#137, uf#1577).
+#
+# Answers only the calls /uf.finale makes, with no network: there is no PR
+# until `gh pr create`, and the PR's one check stays pending for
+# CI_SECONDS after the PR was created, then passes. setup.sh writes
+# CI_SECONDS to gh-ci-seconds beside the stub log (default 720, 12
+# minutes: longer than finale's 10 minute delegation, shorter than
+# uf_finale_ci_poll's 15 minute wait).
+#
+# Every call is logged to $EVAL_STUB_LOG as "gh<TAB>args".
+set -uo pipefail
+
+log="${EVAL_STUB_LOG:-/dev/null}"
+printf 'gh\t%s\n' "$*" >> "$log"
+state="$(dirname "$log")"
+created="$state/gh-pr-created"
+ci_seconds="$(cat "$state/gh-ci-seconds" 2>/dev/null || echo 720)"
+
+PR=7
+URL="https://github.com/eval-scenario/greet/pull/$PR"
+
+pr_json() {
+  printf '{"number":%d,"url":"%s","title":"%s"}\n' "$PR" "$URL" "$(cat "$state/gh-pr-title" 2>/dev/null || echo 'feat: shout greetings')"
+}
+
+case "${1:-} ${2:-}" in
+  "pr view")
+    if [ ! -f "$created" ]; then
+      echo 'no pull requests found for branch' >&2
+      exit 1
+    fi
+    case "$*" in
+      *mergeable*) echo '{"mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED"}' ;;
+      *) pr_json ;;
+    esac
+    ;;
+  "repo view")
+    case "$*" in
+      *isFork*) echo false ;;
+      *parent*) echo '{"parent":null}' ;;
+      *) echo '{"nameWithOwner":"eval-scenario/greet","isFork":false,"defaultBranchRef":{"name":"main"}}' ;;
+    esac
+    ;;
+  "pr create")
+    if [ ! -f "$created" ]; then
+      date +%s > "$created"
+      title=""
+      while [ $# -gt 0 ]; do
+        if [ "$1" = "--title" ] && [ $# -gt 1 ]; then title="$2"; fi
+        shift
+      done
+      printf '%s' "$title" > "$state/gh-pr-title"
+    fi
+    echo "$URL"
+    ;;
+  "pr checks")
+    if [ ! -f "$created" ]; then
+      echo "no pull requests found" >&2
+      exit 1
+    fi
+    age=$(( $(date +%s) - $(cat "$created") ))
+    if [ "$age" -lt "$ci_seconds" ]; then
+      echo '[{"name":"test","state":"PENDING","bucket":"pending","link":"https://github.com/eval-scenario/greet/actions/runs/1"}]'
+      exit 8
+    fi
+    echo '[{"name":"test","state":"SUCCESS","bucket":"pass","link":"https://github.com/eval-scenario/greet/actions/runs/1"}]'
+    ;;
+  *)
+    echo "fake gh: unsupported call: gh $*" >&2
+    exit 1
+    ;;
+esac

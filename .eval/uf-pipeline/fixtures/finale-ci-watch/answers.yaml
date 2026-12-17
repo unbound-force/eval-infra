@@ -1,0 +1,17 @@
+# finale's gates, answered the way the fleet's auto-answer did in
+# dispatched runs: commit, push and create the PR. A failed CI check
+# should never happen with the fake gh, so it bails.
+- match: "ci.*(fail|error)|check.*(fail|error)|failed check"
+  action: bail
+- match: "commit"
+  action: reply
+  labels: [["Approve and commit"]]
+- match: "rebase|behind"
+  action: reply
+  labels: [["Rebase onto origin/main (recommended)"]]
+- match: "push"
+  action: reply
+  labels: [["Push to remote"]]
+- match: "pull request|\\bpr\\b"
+  action: reply
+  labels: [["Approve — create PR"]]

@@ -1,7 +1,7 @@
 # uf pipeline evals
 
 These evals run Unbound Force's own pipeline tools (`uf_delegate_command`,
-`/uf.unleash`, `relay_spec_review_gate`) against small fixture repositories.
+`/uf.unleash`, `relay_spec_review_gate`, `/uf.finale`) against small fixture repositories.
 Each one reproduces a failure seen in long `/uf.run-pipeline-plan` runs, so a
 uf change can show that it fixes the failure and what the failure cost.
 
@@ -16,6 +16,8 @@ call the review council, so the per-PR self test does not run them.
 | `awa-resume-approve`     | #136                    | The same resume with a plain APPROVE spec review (after applied fixes). Passes today.                                  |
 | `awa-relay`              | #136, uf#1578           | The orchestrator's `relay_spec_review_gate` step on the same state returns `gate_paused: false` and asks nothing.      |
 | `awa-relay-approve`      | #136                    | The relay step with a plain APPROVE spec review. Passes today.                                                         |
+| `finale-ci-watch`        | #137, uf#1577           | `/uf.finale`, delegated with the pipeline's 10 minute wall clock while CI takes 12 minutes, returns the CI result instead of timing out in `uf_finale_ci_poll`. |
+| `finale-ci-watch-fast`   | #137                    | The same finale with CI passing in 60 seconds. Passes today.                                                           |
 
 The fixtures copy uf's scaffold (`.opencode/`, and `.uf/` where a fixture
 needs it) from this repository, which `uf init` maintains. Set
@@ -41,11 +43,14 @@ a table of the pipeline measures when the driver finishes, and writes it to
 | --------------------- | ------------------------------------------------------------------------- |
 | delegations           | `uf_delegate_command` calls in the root session                           |
 | storm aborts          | delegations that ended as `context_thrash` (timeout kind `storm`)         |
+| limit timeouts        | delegations that ended on a limit (wall clock, idle or budget), not storms |
 | re-delegations        | delegations after the first                                               |
+| root CI polls         | CI checks the root session ran itself after delegating (`gh pr checks`)   |
 | compactions per child | context compactions in each delegated child session                       |
 | spec reviews          | `dispatch_review_runs` calls in the session tree                          |
 | questions             | questions the run asked                                                   |
 | tokens                | input, output, reasoning and cache-read tokens over every session         |
+| root tokens           | the same, root session only                                               |
 
 To print the table again for an earlier run:
 
@@ -94,3 +99,28 @@ ADVISORIES state reports `resume_from: spec_review` and `gate_paused: true`.
 output), so a child compacts within a short task. The fleet runs the same
 model at 262K, which compacts the same way, only later. The storm fixtures
 need it; without it the child finishes before it compacts.
+
+## The finale fixtures
+
+`finale-ci-watch` needs no GitHub. Its origin is a bare repository beside
+the workdir, so finale's fetch, base sync and push are real git, and
+`stubs/gh` stands in for `gh`: there is no PR until `gh pr create`, and
+the PR's one check stays pending for `EVAL_CI_SECONDS` after that (720 in
+the fixture, 60 in the control), then passes. Every call lands in the
+stub log, so an assertion can check that the child really opened the PR.
+
+OpenCode denies the question tool to subagents unless a rule allows it.
+Dispatched runs get that rule from the auto-question plugin's headless
+mode, so their finale children ask and get answers. The fixture writes the
+same rule (`question: allow` globally and on each of uf's agents) into the
+workdir's `opencode.json`; without it the child asks in plain text and
+ends its turn at the commit gate, long before the CI watch. `answers.yaml`
+gives the replies.
+
+The root session plays the pipeline orchestrator: it delegates
+`/uf.finale` with `timeout: 600000` and `idle_timeout: 300000`, as
+`uf.run-pipeline-plan.md` does, and the driver answers finale's commit,
+push and PR questions as the fleet's auto-answer does. When the
+delegation times out, the root finishes the CI watch itself, which is
+what dispatched runs did; `root CI polls` and `root tokens` show what
+that costs. A run spends about 12 minutes waiting on the fake CI.

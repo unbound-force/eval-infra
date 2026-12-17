@@ -1,0 +1,7 @@
+task_id: finale-ci-watch-fast
+task_version: "1"
+description: "Control for finale-ci-watch: CI passes in 60 seconds, so finale fits in its 10 minute delegation today"
+exec_mode: interactive
+command: finale-eval
+timeout_seconds: 1800
+setup: setup.sh

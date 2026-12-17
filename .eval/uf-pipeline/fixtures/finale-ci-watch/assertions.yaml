@@ -1,0 +1,13 @@
+# eval-infra#137 / uf#1577: /uf.finale, delegated with the pipeline
+# template's 10 minute wall clock while CI takes 12 minutes, returns the
+# CI result itself instead of timing out inside uf_finale_ci_poll.
+assertions:
+  - tool_called: { name: uf_delegate_command, min: 1 }
+  # The child got as far as the PR and the CI watch: the fixture cannot
+  # pass by finale stopping early.
+  - stub_called: { name: gh, args_matches: '^pr create' }
+  - tool_called: { name: uf_finale_ci_poll, min: 1 }
+  # Finale did not end on a limit (wall clock, idle or budget).
+  - tool_output_not_matches: { tool: uf_delegate_command, pattern: '"kind"\s*:\s*"(wall_clock|idle|budget)"' }
+  # The checks passed, as the fake CI does once its time is up.
+  - text_matches: { pattern: 'CI=pass' }

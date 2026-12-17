@@ -17,6 +17,7 @@
  *   - files_unchanged: true
  *   - tool_output_matches: { tool: consolidate_dispatch, pattern: 'REQUEST.CHANGES' }
  *   - sessions_completed: { agent: '^divisor-' }
+ *   - question_not_matches: { pattern: 'advisor', flags: 'i' }
  * ```
  */
 
@@ -70,6 +71,7 @@ const KNOWN_KINDS = new Set([
   "tool_output_matches",
   "tool_output_not_matches",
   "sessions_completed",
+  "question_not_matches",
 ])
 
 /**
@@ -224,6 +226,21 @@ function evaluateOne(kind: string, value: unknown, ctx: AssertionContext): Asser
           ? `${ctx.interactions?.questions.length ?? 0} question(s) answered`
           : open.map((q) => `${q.status}: ${q.questions[0]?.header ?? ""}`).join("; "),
       }
+    }
+
+    case "question_not_matches": {
+      // No question the run asked may match: neither one the driver saw
+      // asked (header, text, options) nor a `question` tool call's input,
+      // which also covers questions asked in a child session.
+      const re = toRegExp(value as Pattern)
+      const asked = [
+        ...(ctx.interactions?.questions ?? []).flatMap((q) =>
+          q.questions.map((x) => [x.header, x.question, ...(x.options ?? [])].join(" | ")),
+        ),
+        ...calls.filter((c) => c.tool === "question").map((c) => JSON.stringify(c.input)),
+      ]
+      const hits = asked.filter((text) => re.test(text)).map((text) => excerpt(text, re))
+      return matchResult(label, true, hits, `${asked.length} question(s)`)
     }
 
     case "sessions_completed": {

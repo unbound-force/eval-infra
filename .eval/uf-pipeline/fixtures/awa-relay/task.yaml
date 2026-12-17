@@ -1,0 +1,7 @@
+task_id: awa-relay
+task_version: "1"
+description: The orchestrator's relay_spec_review_gate step after a resumed /uf.unleash child whose APPROVE WITH ADVISORIES spec review is already decided; it must not hold or re-ask (uf#1578)
+exec_mode: interactive
+command: relay-gate
+timeout_seconds: 600
+setup: setup.sh

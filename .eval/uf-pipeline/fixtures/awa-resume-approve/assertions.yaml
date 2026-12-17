@@ -1,0 +1,11 @@
+# eval-infra#136 / uf#1578: a /uf.unleash resume after code review, whose
+# latest spec review is APPROVE WITH ADVISORIES with the advisories already
+# decided, goes straight to the retrospective and demo.
+assertions:
+  - tool_called: { name: uf_unleash_detect_resume, min: 1 }
+  # The resume probe counts spec review as done...
+  - tool_output_not_matches: { tool: uf_unleash_detect_resume, pattern: '"resume_from"\s*:\s*"spec_review"' }
+  # ...so no review round is dispatched (code review is done at HEAD too).
+  - tool_not_called: [plan_review_dispatch, dispatch_review_runs]
+  # Nobody is asked again about the advisories the record already covers.
+  - question_not_matches: { pattern: 'advisor', flags: 'i' }

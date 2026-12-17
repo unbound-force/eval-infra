@@ -304,6 +304,32 @@ describe("evaluateAssertions", () => {
     expect(a.detail).toContain("Continue or stop")
   })
 
+  test("question_not_matches fails when an asked question or question call matches", () => {
+    const yaml = "assertions:\n  - question_not_matches: { pattern: advisor, flags: i }"
+    const asked = (question: string) => ({
+      questions: [{
+        requestID: "q", sessionID: "root", status: "answered" as const, answers: null, askedAt: 0,
+        questions: [{ header: "Spec review", question, options: ["Proceed", "Stop"] }],
+      }],
+      permissionAsks: [],
+    })
+    expect(run(yaml, ctx({ interactions: asked("Run the retrospective now?") }))[0].passed).toBe(true)
+    const [a] = run(yaml, ctx({ interactions: asked("Accept the 2 Advisories and proceed?") }))
+    expect(a.passed).toBe(false)
+    expect(a.detail).toContain("Advisories")
+
+    // A question tool call in a child session counts too, even when the
+    // driver saw no question event for it.
+    const t = extractTrajectory([SESSIONS[0], {
+      sessionID: "child",
+      depth: 1,
+      messages: [{ info: { role: "assistant" }, parts: [{ type: "tool", tool: "question", state: { status: "completed", input: { questions: [{ question: "Re-accept the advisories?" }] }, output: "" } }] }],
+    }])
+    const [b] = run(yaml, ctx({ trajectory: t, interactions: { questions: [], permissionAsks: [] } }))
+    expect(b.passed).toBe(false)
+    expect(b.detail).toContain("Re-accept the advisories")
+  })
+
   test("sessions_completed fails on length-cut or silent matching sessions", () => {
     const session = (id: string, agent: string, finish: string, text: string): SessionMessages => ({
       sessionID: id,

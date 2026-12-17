@@ -1,0 +1,7 @@
+task_id: awa-relay-approve
+task_version: "1"
+description: "Control for awa-relay: a plain APPROVE latest spec review, which the relay passes today"
+exec_mode: interactive
+command: relay-gate
+timeout_seconds: 600
+setup: setup.sh

@@ -1,0 +1,6 @@
+# eval-infra#136 / uf#1578: the relay does not hold on an APPROVE WITH
+# ADVISORIES iteration whose advisories already have a recorded decision.
+assertions:
+  - tool_called: { name: relay_spec_review_gate, min: 1, max: 1 }
+  - tool_output_matches: { tool: relay_spec_review_gate, pattern: '"gate_paused"\s*:\s*false' }
+  - question_not_matches: { pattern: 'advisor|spec.review|finding', flags: 'i' }

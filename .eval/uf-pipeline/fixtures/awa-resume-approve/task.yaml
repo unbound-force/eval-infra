@@ -1,0 +1,7 @@
+task_id: awa-resume-approve
+task_version: "1"
+description: "Control for awa-resume: the same resume with a plain APPROVE latest spec review, which passes today"
+exec_mode: interactive
+command: uf.unleash
+timeout_seconds: 3600
+setup: setup.sh

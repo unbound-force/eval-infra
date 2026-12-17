@@ -12,6 +12,10 @@ call the review council, so the per-PR self test does not run them.
 | ------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `delegate-storm`         | #135, uf#1576           | A `uf_delegate_command` child doing real edits and test runs is not aborted as a compaction storm, and the tests end green. |
 | `delegate-storm-control` | #135                    | The same task with `delegation.storm_threshold: 10`, so no storm abort can happen.                                     |
+| `awa-resume`             | #136, uf#1578           | `/uf.unleash` resumed after code review, with an APPROVE WITH ADVISORIES spec review already decided, runs no new spec review and asks nothing about the advisories. |
+| `awa-resume-approve`     | #136                    | The same resume with a plain APPROVE spec review (after applied fixes). Passes today.                                  |
+| `awa-relay`              | #136, uf#1578           | The orchestrator's `relay_spec_review_gate` step on the same state returns `gate_paused: false` and asks nothing.      |
+| `awa-relay-approve`      | #136                    | The relay step with a plain APPROVE spec review. Passes today.                                                         |
 
 The fixtures copy uf's scaffold (`.opencode/`, and `.uf/` where a fixture
 needs it) from this repository, which `uf init` maintains. Set
@@ -65,6 +69,24 @@ bun .eval/uf-pipeline/replay-storm-probe.ts /tmp/storm/opencode-data/opencode.db
 It reports, for each delegated child, the share of sampling phases in which
 the detector would have aborted it and the largest storm count each phase
 reached. A fixed detector aborts in none of them.
+
+## Check the resume state without a model
+
+The `awa-*` fixtures start from the state a `/uf.unleash` child leaves when
+it is aborted after code review: the change and its OpenSpec artifacts
+uncommitted on `opsx/csv-export`, spec review iteration 1 REQUEST CHANGES
+with apply decisions, iteration 2 the verdict under test, implementation
+and code review done, and (for APPROVE WITH ADVISORIES) the recorded human
+decision accepting the advisories. `check-resume-state.ts` builds that
+state for both verdicts and calls uf's `uf_unleash_detect_resume` and
+`relay_spec_review_gate` on it directly:
+
+```bash
+bun .eval/uf-pipeline/check-resume-state.ts
+```
+
+It exits 0 when both verdicts resume cleanly. Today the APPROVE WITH
+ADVISORIES state reports `resume_from: spec_review` and `gate_paused: true`.
 
 ## The small-context profile
 

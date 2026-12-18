@@ -17,7 +17,7 @@ import {
   type OpencodeClient,
 } from "@opencode-ai/sdk/v2"
 import { connect } from "node:net"
-import type { AnswerContext, AnswerResult } from "./answers.js"
+import type { AnswerContext, AnswerPattern, AnswerResult } from "./answers.js"
 import { findAnswer } from "./answers.js"
 import { collectTrajectory, type Trajectory } from "./trajectory.js"
 import { withCwd } from "./workdir.js"
@@ -54,6 +54,8 @@ export interface DriverOptions {
    *   rejects any permission ask from any session so none can hang.
    */
   answerer?: "scripted" | "plugin"
+  /** Patterns the scripted answerer matches, fixture ones first (default: ANSWER_PATTERNS). */
+  answerPatterns?: AnswerPattern[]
   /** Agent to run commands as (default: opencode's default agent). */
   agent?: string
   /** How long a question may stay unanswered in plugin mode (default: 8 min). */
@@ -177,6 +179,7 @@ export class OpencodeDriver {
   private onEvent?: (event: any) => void
   private logFn: (msg: string) => void
   private answerer: "scripted" | "plugin"
+  private answerPatterns?: AnswerPattern[]
   private agent?: string
   private readonly requiredTools: string[]
   private questionTimeoutMs: number
@@ -192,6 +195,7 @@ export class OpencodeDriver {
     this.stopTimeoutMs = opts.stopTimeout ?? 30_000
     this.onEvent = opts.onEvent
     this.answerer = opts.answerer ?? "scripted"
+    this.answerPatterns = opts.answerPatterns
     this.agent = opts.agent
     this.requiredTools = opts.requiredTools ?? []
     this.questionTimeoutMs = opts.questionTimeoutMs ?? 8 * 60_000
@@ -547,7 +551,7 @@ export class OpencodeDriver {
 
     // Find the answer — match against both header and question text
     const matchText = header ? `${header}: ${questionText}` : questionText
-    const result = findAnswer(matchText, answerCtx)
+    const result = findAnswer(matchText, answerCtx, this.answerPatterns)
 
     if (result.action === "bail") {
       this.logFn(`Bailing: ${result.reason}`)

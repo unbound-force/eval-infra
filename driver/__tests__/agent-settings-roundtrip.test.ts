@@ -371,3 +371,31 @@ test("--port reaches the driver, so two evals can run on one machine", async () 
 
   expect(seenPort).toBe(4123)
 }, ROUNDTRIP_TIMEOUT_MS)
+
+test("a fixture's answers.yaml reaches the driver ahead of the base patterns", async () => {
+  const fixtureDir = makeFixture()
+  writeFileSync(join(fixtureDir, "answers.yaml"), '- match: "commit"\n  action: reply\n  labels: [["Approve and commit"]]\n')
+  const outDir = mkdtempSync(join(tmpdir(), "eval-agent-settings-out-"))
+  const db = initDb(":memory:")
+  const trajectory = extractTrajectory(stubSessions)
+  let seen: DriverOptions["answerPatterns"]
+
+  await executeFixture(
+    fixtureDir,
+    runArgs(fixtureDir, outDir),
+    db,
+    undefined,
+    1,
+    null,
+    null,
+    (opts) => {
+      seen = opts.answerPatterns
+      return new StubDriver(opts, { trajectory, agents: stubAgents })
+    },
+    sandboxedPreinstall(),
+  )
+  db.close()
+
+  expect(seen?.[0]?.answer("Approve this commit?", { vars: {} })).toEqual({ action: "reply", labels: [["Approve and commit"]] })
+  expect(seen?.length).toBeGreaterThan(1)
+}, ROUNDTRIP_TIMEOUT_MS)

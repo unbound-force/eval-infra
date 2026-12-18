@@ -211,10 +211,16 @@ interface RawAnswerEntry {
  */
 export function loadFixtureAnswers(answersYamlPath: string): AnswerPattern[] {
   const raw = readFileSync(answersYamlPath, "utf-8")
-  const entries = parseYaml(raw) as RawAnswerEntry[]
+  const parsed = parseYaml(raw) as unknown
+  // Either a bare list or { patterns: [...] }; an empty file means none.
+  const entries = (parsed === null || parsed === undefined
+    ? []
+    : Array.isArray(parsed)
+      ? parsed
+      : (parsed as { patterns?: unknown }).patterns) as RawAnswerEntry[]
 
   if (!Array.isArray(entries)) {
-    throw new Error(`answers.yaml must contain an array, got ${typeof entries}`)
+    throw new Error(`answers.yaml must be a list or { patterns: [...] }, got ${typeof parsed}`)
   }
 
   return entries.map((entry): AnswerPattern => {

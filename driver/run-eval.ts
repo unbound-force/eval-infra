@@ -86,15 +86,6 @@ interface FixtureOutcome {
   assertions: AssertionResult[] | null
 }
 
-/** Parsed answers.yaml fixture structure. */
-interface AnswersConfig {
-  patterns: Array<{
-    match: string
-    action: string
-    labels?: string[][]
-  }>
-}
-
 /** Parsed CLI arguments. */
 interface CliArgs {
   fixtures: string
@@ -421,10 +412,8 @@ export async function executeFixture(
   const answersPath = join(fixtureDir, "answers.yaml")
   let patterns: AnswerPattern[] = ANSWER_PATTERNS
   if (existsSync(answersPath)) {
-    const answersRaw = readFileSync(answersPath, "utf-8")
-    const answersConfig = parseYaml(answersRaw) as AnswersConfig
-    if (answersConfig?.patterns && Array.isArray(answersConfig.patterns) && answersConfig.patterns.length > 0) {
-      const fixturePatterns = loadFixtureAnswers(answersPath)
+    const fixturePatterns = loadFixtureAnswers(answersPath)
+    if (fixturePatterns.length > 0) {
       patterns = mergePatterns(fixturePatterns, ANSWER_PATTERNS)
     }
   }
@@ -471,6 +460,7 @@ export async function executeFixture(
     projectDir: prepared.projectDir,
     port: args.port,
     answerer: args.answerer,
+    answerPatterns: patterns,
     agent: args.agent || undefined,
     requiredTools: args.requireTools,
     onEvent: (event: any) => tokenCapture.handleEvent(event),

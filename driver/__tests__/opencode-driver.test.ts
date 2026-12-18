@@ -181,6 +181,24 @@ describe("OpencodeDriver.runCommand", () => {
     expect(replies).toEqual([{ requestID: "q-child", answers: [["Approve"]] }])
   })
 
+  test("answers from the fixture patterns it was given", async () => {
+    const { client, replies } = fakeClient([
+      { type: "session.status", properties: { sessionID: "root", status: { type: "busy" } } },
+      childQuestion("child"),
+      { type: "session.status", properties: { sessionID: "root", status: { type: "idle" } } },
+    ])
+    const answerPatterns = [
+      { match: /commit/i, answer: () => ({ action: "reply" as const, labels: [["Approve and commit"]] }) },
+    ]
+    const driver = new OpencodeDriver({ projectDir: tempDir("eval-driver-q-"), answerPatterns })
+    ;(driver as unknown as { client: unknown }).client = client
+
+    const result = await driver.runCommand("root", "finale-eval", "", { vars: {} })
+
+    expect(result.success).toBe(true)
+    expect(replies).toEqual([{ requestID: "q-child", answers: [["Approve and commit"]] }])
+  })
+
   test("leaves a child's question to the plugin in plugin mode", async () => {
     const { client, replies } = fakeClient([
       { type: "session.status", properties: { sessionID: "root", status: { type: "busy" } } },

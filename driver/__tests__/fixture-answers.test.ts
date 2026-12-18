@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
-import { loadFixtureAnswers } from "../answers.ts"
+import { findAnswer, loadFixtureAnswers } from "../answers.ts"
 
 function answersFile(body: string): string {
   const path = join(mkdtempSync(join(tmpdir(), "eval-answers-")), "answers.yaml")
@@ -34,8 +34,20 @@ describe("loadFixtureAnswers", () => {
     expect(() => loadFixtureAnswers(answersFile("patterns: nope\n"))).toThrow()
   })
 
-  test("the finale fixtures' answers load", () => {
+  test("the finale fixture answers each gate by its header, even when the question names a commit", () => {
     const path = join(import.meta.dir, "../../.eval/uf-pipeline/fixtures/finale-ci-watch/answers.yaml")
-    expect(loadFixtureAnswers(path).length).toBeGreaterThan(0)
+    const patterns = loadFixtureAnswers(path)
+    const label = (q: string) => {
+      const r = findAnswer(q, { vars: {} }, patterns)
+      return r.action === "reply" ? r.labels[0][0] : r.action
+    }
+    // Questions as finale asked them in recorded runs ("<header>: <question>").
+    expect(label("Commit approval: Approve the proposed commit message?")).toBe("Approve and commit")
+    expect(label("Push approval: Push feat/shout-greeting to origin with commit 73bca19 (feat: add shout flag)?")).toBe("Push to remote")
+    expect(label("Push approval: Rebase onto origin/main is done (no-op, commit 88c2f22 unchanged).")).toBe("Push to remote")
+    expect(label("Create PR: Approve creating this PR on origin (base: main)?")).toBe("Approve — create PR")
+    expect(label("PR creation: The branch is current with origin/main (commit 88c2f22 sits on the base).")).toBe("Approve — create PR")
+    expect(label("Rebase: Your branch is behind origin/main. Rebase?")).toBe("Rebase onto origin/main (recommended)")
+    expect(label("CI: A required check failed")).toBe("bail")
   })
 })

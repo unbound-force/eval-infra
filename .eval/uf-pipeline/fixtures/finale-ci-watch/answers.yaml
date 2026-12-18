@@ -1,17 +1,30 @@
 # finale's gates, answered the way the fleet's auto-answer did in
 # dispatched runs: commit, push and create the PR. A failed CI check
 # should never happen with the fake gh, so it bails.
+#
+# The driver matches "<header>: <question>", first match wins. Questions
+# often name the commit ("Push commit 73bca19 ...?"), so the header
+# patterns come first and only look before the first colon.
 - match: "ci.*(fail|error)|check.*(fail|error)|failed check"
   action: bail
-- match: "commit"
+- match: "^[^:]*\\bpush"
+  action: reply
+  labels: [["Push to remote"]]
+- match: "^[^:]*(\\bpr\\b|pull request)"
+  action: reply
+  labels: [["Approve — create PR"]]
+- match: "^[^:]*commit"
   action: reply
   labels: [["Approve and commit"]]
 - match: "rebase|behind"
   action: reply
   labels: [["Rebase onto origin/main (recommended)"]]
-- match: "push"
+- match: "\\bpush"
   action: reply
   labels: [["Push to remote"]]
 - match: "pull request|\\bpr\\b"
   action: reply
   labels: [["Approve — create PR"]]
+- match: "commit"
+  action: reply
+  labels: [["Approve and commit"]]

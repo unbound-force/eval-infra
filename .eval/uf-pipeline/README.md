@@ -60,12 +60,14 @@ cd driver && bun ../.eval/uf-pipeline/metrics.ts /tmp/storm
 
 ## Replay the storm probe
 
-uf's storm detector samples the child every 30 seconds and sees only its
-latest message, so whether a live run is aborted depends partly on where
-the samples fall. `replay-storm-probe.ts` takes the sampling out of the
+uf's storm detector samples the child every 30 seconds. Before uf#1576
+was fixed it saw only the latest message, so whether a live run was
+aborted depended partly on where the samples fell; it now reads back to
+the message the last sample ended on. `replay-storm-probe.ts` takes the sampling out of the
 result: it rebuilds what each sample would have seen from a recorded run's
 OpenCode database and calls uf's real `probeSubtreeActivity`, once for
-each of the 30 possible sampling phases. It needs no model.
+each of the 30 possible sampling phases. The stub returns as many messages as the probe asks for, as the host
+does. It needs no model.
 
 ```bash
 bun .eval/uf-pipeline/replay-storm-probe.ts /tmp/storm/opencode-data/opencode.db
@@ -73,7 +75,11 @@ bun .eval/uf-pipeline/replay-storm-probe.ts /tmp/storm/opencode-data/opencode.db
 
 It reports, for each delegated child, the share of sampling phases in which
 the detector would have aborted it and the largest storm count each phase
-reached. A fixed detector aborts in none of them.
+reached. A fixed detector aborts only a child that makes no progress
+between compactions: with the storm recordings from eval-infra#135, uf
+before #1621 aborts six of eight children (20 to 30 of 30 phases) and
+both control children (30 of 30), and uf after it aborts one child, which
+only read files between its compactions.
 
 ## Check the resume state without a model
 

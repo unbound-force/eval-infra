@@ -43,11 +43,8 @@ function load(db: Database, sessionID: string): Msg[] {
   })
 }
 
-/** The latest message as session.messages would have returned it at time t. */
-function latestAt(msgs: Msg[], t: number): unknown[] {
-  const visible = msgs.filter((m) => m.created <= t)
-  const m = visible[visible.length - 1]
-  if (!m) return []
+/** One message, its parts and tool states, as session.messages would have returned it at time t. */
+function messageAt(m: Msg, t: number): unknown {
   const parts = m.parts.filter((p) => p.created <= t).map((p) => {
     const d = { ...p.data, id: p.id }
     if (d.type === "tool" && d.state?.time) {
@@ -59,7 +56,20 @@ function latestAt(msgs: Msg[], t: number): unknown[] {
   })
   const completed = (m.info as any).time?.completed
   const info = { ...m.info, time: { ...(m.info as any).time, completed: completed !== undefined && completed <= t ? completed : undefined } }
-  return [{ info, parts }]
+  return { info, parts }
+}
+
+/**
+ * The latest `limit` messages at time t, oldest first, as the host's
+ * session.messages returns them. The probe widens its window (uf#1576),
+ * so the stub must honour the limit: one that always returned only the
+ * latest message would look like a session with one message, and the
+ * probe would stop widening and miss the work between samples.
+ */
+function messagesAt(msgs: Msg[], t: number, limit: number | undefined): unknown[] {
+  const visible = msgs.filter((m) => m.created <= t)
+  const window = limit === undefined ? visible : visible.slice(-limit)
+  return window.map((m) => messageAt(m, t))
 }
 
 async function replay(uf: any, msgs: Msg[], sessionID: string, threshold: number): Promise<void> {
@@ -74,7 +84,7 @@ async function replay(uf: any, msgs: Msg[], sessionID: string, threshold: number
     let now = 0
     const client = {
       session: {
-        messages: async () => ({ data: latestAt(msgs, now) }),
+        messages: async (req: { query?: { limit?: number } }) => ({ data: messagesAt(msgs, now, req?.query?.limit) }),
         children: async () => ({ data: [] }),
       },
     }

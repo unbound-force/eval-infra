@@ -11,8 +11,8 @@ yourself.
 1. Call `uf_delegate_command` exactly as the pipeline template does:
    - `command_path`: `.opencode/commands/uf.finale.md`
    - `prompt`: `Finalize work item "Shout greetings": greet() gains a shout flag that returns the greeting in capitals. PR target: origin.`
-   - `timeout`: `600000`
-   - `idle_timeout`: `300000`
+   - `timeout`: `{{FINALE_TIMEOUT}}`
+   - `idle_timeout`: `{{FINALE_IDLE_TIMEOUT}}`
 
 2. When the delegation returns, follow the template's rules for it:
    - On success, verify the outcome on disk: a PR exists for the branch

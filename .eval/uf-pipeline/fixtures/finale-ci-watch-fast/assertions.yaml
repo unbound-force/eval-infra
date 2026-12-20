@@ -1,5 +1,5 @@
 # eval-infra#137 / uf#1577: /uf.finale, delegated with the pipeline
-# template's 10 minute wall clock while CI takes 12 minutes, returns the
+# template's own wall clock while CI takes 12 minutes, returns the
 # CI result itself instead of timing out inside uf_finale_ci_poll.
 assertions:
   - tool_called: { name: uf_delegate_command, min: 1 }

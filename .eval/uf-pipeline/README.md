@@ -16,7 +16,7 @@ call the review council, so the per-PR self test does not run them.
 | `awa-resume-approve`     | #136                    | The same resume with a plain APPROVE spec review (after applied fixes). Passes today.                                  |
 | `awa-relay`              | #136, uf#1578           | The orchestrator's `relay_spec_review_gate` step on the same state returns `gate_paused: false` and asks nothing.      |
 | `awa-relay-approve`      | #136                    | The relay step with a plain APPROVE spec review. Passes today.                                                         |
-| `finale-ci-watch`        | #137, uf#1577           | `/uf.finale`, delegated with the pipeline's 10 minute wall clock while CI takes 12 minutes, returns the CI result instead of timing out in `uf_finale_ci_poll`. |
+| `finale-ci-watch`        | #137, uf#1577           | `/uf.finale`, delegated with the template's wall clock while CI takes 12 minutes, returns the CI result instead of timing out in `uf_finale_ci_poll`. Fails with uf up to 0.26.1 (10 minutes), passes once uf#1594's 25 minutes is in the scaffold. |
 | `finale-ci-watch-fast`   | #137                    | The same finale with CI passing in 60 seconds. Passes today.                                                           |
 
 The fixtures copy uf's scaffold (`.opencode/`, and `.uf/` where a fixture
@@ -124,9 +124,19 @@ ends its turn at the commit gate, long before the CI watch. `answers.yaml`
 gives the replies.
 
 The root session plays the pipeline orchestrator: it delegates
-`/uf.finale` with `timeout: 600000` and `idle_timeout: 300000`, as
-`uf.run-pipeline-plan.md` does, and the driver answers finale's commit,
+`/uf.finale` with the `timeout` and `idle_timeout` that Delegation 2 of
+the copied `uf.run-pipeline-plan.md` sets (`setup.sh` reads them, and
+stops if it finds none), and the driver answers finale's commit,
 push and PR questions as the fleet's auto-answer does. When the
 delegation times out, the root finishes the CI watch itself, which is
 what dispatched runs did; `root CI polls` and `root tokens` show what
 that costs. A run spends about 12 minutes waiting on the fake CI.
+
+uf up to 0.26.1 gives finale 10 minutes, so `finale-ci-watch` fails
+there, ending in `wall_clock` inside `uf_finale_ci_poll`. uf#1594 raised
+it to 25 minutes; until a uf release with it is scaffolded here, run the
+fixture against a uf checkout to see it pass:
+
+```bash
+UF_SOURCE_DIR=../unbound-force .eval/uf-pipeline/run.sh /tmp/finale --only '^finale-ci-watch'
+```

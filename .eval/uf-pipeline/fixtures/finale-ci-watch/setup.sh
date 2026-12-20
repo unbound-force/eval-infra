@@ -5,10 +5,12 @@
 # pending for EVAL_CI_SECONDS after the PR is created.
 #
 # The root session delegates /uf.finale the way /uf.run-pipeline-plan
-# does (timeout 600000, idle_timeout 300000) with every question answered.
-# With CI at 12 minutes the child commits, pushes, opens the PR and starts
-# uf_finale_ci_poll, whose 15 minute default cannot fit in what is left
-# of the 10 minute delegation.
+# does, with every question answered. The timeout and idle_timeout come
+# from the copied template's Delegation 2, so the fixture tests the budget
+# the uf under test ships. With CI at 12 minutes the child commits,
+# pushes, opens the PR and starts uf_finale_ci_poll (15 minute default).
+# uf up to 0.26.1 gives finale 10 minutes, which that watch cannot fit in
+# (uf#1577); uf#1594 raised it to 25 minutes.
 #
 #   - main: a tiny Python library with uf's scaffold, pushed to origin
 #   - feat/shout-greeting: the change, uncommitted, as /uf.unleash leaves it
@@ -98,6 +100,28 @@ cp -R "$SRC/scenario/change/." "$EVAL_WORKDIR/"
 # The harness command drives the run but is not part of the change:
 # keep it out of what finale stages and commits.
 cp "$SRC/harness/commands/"*.md "$EVAL_WORKDIR/.opencode/commands/"
+
+# The harness delegates with the template's own finale limits.
+template="$UF_SOURCE_DIR/.opencode/commands/uf.run-pipeline-plan.md"
+read -r finale_timeout finale_idle < <(python3 -I - "$template" <<'PY'
+import re, sys
+text = " ".join(open(sys.argv[1], encoding="utf-8").read().split())
+# The Description names Delegation 2 too; anchor on the instruction.
+start = text.find("**Delegation 2** (`/uf.finale`): DELEGATE with")
+section = text[start:] if start >= 0 else ""
+timeout = re.search(r"Set `timeout: (\d+)`", section)
+idle = re.search(r"`idle_timeout: (\d+)`", section)
+print(timeout.group(1) if timeout else "", idle.group(1) if idle else "")
+PY
+)
+if [ -z "${finale_timeout:-}" ] || [ -z "${finale_idle:-}" ]; then
+  echo "no /uf.finale timeout and idle_timeout in Delegation 2 of $template" >&2
+  exit 2
+fi
+sed -i.bak -e "s/{{FINALE_TIMEOUT}}/$finale_timeout/" -e "s/{{FINALE_IDLE_TIMEOUT}}/$finale_idle/" \
+  "$EVAL_WORKDIR/.opencode/commands/finale-eval.md"
+rm -f "$EVAL_WORKDIR/.opencode/commands/finale-eval.md.bak"
+echo "finale delegation from the template: timeout $finale_timeout, idle_timeout $finale_idle"
 for f in "$SRC/harness/commands/"*.md; do
   echo ".opencode/commands/$(basename "$f")" >> "$EVAL_WORKDIR/.git/info/exclude"
 done

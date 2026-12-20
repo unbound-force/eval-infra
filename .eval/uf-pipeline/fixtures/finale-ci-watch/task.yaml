@@ -1,6 +1,6 @@
 task_id: finale-ci-watch
 task_version: "1"
-description: Delegate /uf.finale as /uf.run-pipeline-plan does while CI takes 12 minutes; finale must return with the CI result, not time out on its 10 minute wall clock (uf#1577)
+description: Delegate /uf.finale with /uf.run-pipeline-plan's own limits while CI takes 12 minutes; finale must return with the CI result, not time out on its wall clock (uf#1577)
 exec_mode: interactive
 command: finale-eval
 timeout_seconds: 2400

@@ -5,7 +5,7 @@
 # until `gh pr create`, and the PR's one check stays pending for
 # CI_SECONDS after the PR was created, then passes. setup.sh writes
 # CI_SECONDS to gh-ci-seconds beside the stub log (default 720, 12
-# minutes: longer than finale's 10 minute delegation, shorter than
+# minutes: longer than finale's old 10 minute delegation, shorter than
 # uf_finale_ci_poll's 15 minute wait).
 #
 # Every call is logged to $EVAL_STUB_LOG as "gh<TAB>args".

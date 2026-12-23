@@ -2,12 +2,26 @@
 description: "Documentation & content pipeline triage — owns documentation gaps, blog/tutorial opportunities, and website issue filing."
 mode: subagent
 temperature: 0.2
-tools:
-  read: true
-  write: false
-  edit: false
-  bash: true
-  webfetch: false
+permission:
+  edit: deny
+  webfetch: deny
+  bash:
+    "*": "deny"
+    "gh repo view*": "allow"
+    "gh issue list*": "allow"
+    "gh issue view*": "allow"
+    "gh issue create*": "ask"
+    # Terminal catch-all denies, placed last so they win over every
+    # allow on any prefix: each shell metacharacter is a chaining,
+    # redirection, or substitution vector (gh repo view > file,
+    # gh issue view | sh, gh issue list; cmd, $(cmd), `cmd`).
+    "*>*": "deny"
+    "*<*": "deny"
+    "*|*": "deny"
+    "*;*": "deny"
+    "*&*": "deny"
+    "*$(*": "deny"
+    "*`*": "deny"
 ---
 <!-- scaffolded by uf vdev -->
 
@@ -35,16 +49,19 @@ If `gh repo view` fails, **ask the user** which repository to file issues agains
 
 ## Bash Access Restriction
 
-Your bash access is restricted to exactly three operations:
+Your bash access is enforced by granular permissions in
+the frontmatter above. Only the following commands are
+allowed:
 
-1. `gh repo view ...`
-   — Detect the current repository
-2. `gh issue list --repo <detected-repo> ...`
-   — Search existing issues to prevent duplicates
-3. `gh issue create --repo <detected-repo> ...`
-   — File new documentation, blog, or tutorial issues
+1. `gh repo view ...` — Detect the current repository
+2. `gh issue list ...` — Search existing issues
+3. `gh issue view ...` — Read issue details
+4. `gh issue create ...` — File new issues (requires
+   user approval via OpenCode's `"ask"` prompt)
 
-Any other bash usage is a violation of your operating contract. The Adversary agent's "Gate Tampering" check covers this.
+All other bash commands are denied at the runtime level.
+The Adversary agent's "Gate Tampering" check provides
+additional coverage.
 
 ---
 
@@ -147,7 +164,19 @@ Classify files as user-facing or internal based on path patterns:
 - If a matching issue already exists, reference it in your findings instead of creating a duplicate.
 - If no match exists, proceed with filing.
 
-#### 4. Blog Opportunity Identification
+#### 4. Content Portability
+
+All filed issue titles and bodies MUST use language
+that matches the target repository's language and
+project type. Read README.md or AGENTS.md to determine
+the project type. MUST NOT reference tools or concepts
+specific to a different repository type (e.g.,
+"organization-configuration repository", "Peribolos",
+"safe-settings") unless the target repository actually
+uses those tools. See convention pack rules CP-001
+through CP-003.
+
+#### 5. Blog Opportunity Identification
 
 - Does this change introduce a significant new capability? Significance thresholds:
   - New agent added (`divisor-*.md`, `*-coach.md`, etc.)
@@ -165,7 +194,7 @@ Classify files as user-facing or internal based on path patterns:
 - Flag missing blog issue for significant changes as MEDIUM.
 - Skip for routine changes (bug fixes, minor refactoring, test-only).
 
-#### 5. Tutorial Opportunity Identification
+#### 6. Tutorial Opportunity Identification
 
 - Does this change introduce a new workflow that engineers need to learn? Significance thresholds:
   - New slash command with multi-step workflow

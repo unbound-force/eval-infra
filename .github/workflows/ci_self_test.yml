@@ -28,7 +28,7 @@ jobs:
   # or a toolkit rollout PR's .opencode/ files. Pushes, the
   # schedule and manual runs are always 'true'.
   scope:
-    uses: jflowers/ship/.github/workflows/pr-scope.yml@89679f740f9a24b84eeb70d28ccefec616313f01 # v0.13.0
+    uses: jflowers/ship/.github/workflows/pr-scope.yml@b75cdbd500b23b273160103997dee113492e6a96 # v0.14.0
     permissions:
       contents: read
 

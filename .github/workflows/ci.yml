@@ -24,7 +24,7 @@ jobs:
   # code == 'false' only for PRs that touch nothing but Dewey learnings
   # or a toolkit rollout PR's .opencode/ files.
   scope:
-    uses: jflowers/ship/.github/workflows/pr-scope.yml@89679f740f9a24b84eeb70d28ccefec616313f01 # v0.13.0
+    uses: jflowers/ship/.github/workflows/pr-scope.yml@597a30fc38b5ed107fb7e51997a6911ff6266700 # v0.14.2
     permissions:
       contents: read
 

@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "msg_2d37d582e001B1NiW3PFxcPBjB",
+   "sessionID": "ses_d2c82a7d6ffefE8pEHSWPnngNL",
+   "time": {
+    "created": 1798844536879
+   },
+   "type": "user",
+   "payload": {
+    "text": "Use the ask tool to ask me this question with exactly these two options: 'Which color do you prefer?' with options 'red' and 'blue'. Do not answer the question yourself. Wait for my reply."
+   },
+   "delivery": "steer"
+  }
+ },
+ "text": "{\"data\":{\"id\":\"msg_2d37d582e001B1NiW3PFxcPBjB\",\"sessionID\":\"ses_d2c82a7d6ffefE8pEHSWPnngNL\",\"time\":{\"created\":1798844536879},\"type\":\"user\",\"payload\":{\"text\":\"Use the ask tool to ask me this question with exactly these two options: 'Which color do you prefer?' with options 'red' and 'blue'. Do not answer the question yourself. Wait for my reply.\"},\"delivery\":\"steer\"}}"
+}

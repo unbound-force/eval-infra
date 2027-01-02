@@ -1,0 +1,33 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": [
+  {
+   "type": "directory",
+   "path": "/tmp/opencode/v2-record-proj/.xdg/config/opencode"
+  },
+  {
+   "type": "document",
+   "path": "/tmp/opencode/v2-record-proj/opencode.json",
+   "info": {
+    "$schema": "https://opencode.ai/config.json",
+    "permissions": [
+     {
+      "action": "shell",
+      "resource": "*",
+      "effect": "ask"
+     }
+    ]
+   }
+  },
+  {
+   "type": "document",
+   "info": {
+    "instructions": [
+     "/home/jflowers/.local/share/<REDACTED>/instructions/org-names.md"
+    ]
+   }
+  }
+ ],
+ "text": "[{\"type\":\"directory\",\"path\":\"/tmp/opencode/v2-record-proj/.xdg/config/opencode\"},{\"type\":\"document\",\"path\":\"/tmp/opencode/v2-record-proj/opencode.json\",\"info\":{\"$schema\":\"https://opencode.ai/config.json\",\"permissions\":[{\"action\":\"shell\",\"resource\":\"*\",\"effect\":\"ask\"}]}},{\"type\":\"document\",\"info\":{\"instructions\":[\"/home/jflowers/.local/share/<REDACTED>/instructions/org-names.md\"]}}]"
+}

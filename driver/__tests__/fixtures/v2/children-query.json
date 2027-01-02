@@ -1,0 +1,43 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "ses_d2c82b2deffeSsynXPYykyrUZ1",
+    "parentID": "ses_d2c82bdaaffeuGvr75IudvUejm",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "cost": 0.00014647,
+    "tokens": {
+     "input": 31,
+     "output": 5,
+     "reasoning": 15,
+     "cache": {
+      "read": 6656,
+      "write": 0
+     }
+    },
+    "outcome": "succeeded",
+    "time": {
+     "created": 1798844534079,
+     "updated": 1798844535092,
+     "busy": 1798844534110,
+     "idle": 1798844535099
+    },
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJwYXJlbnRJRCI6InNlc19kMmM4MmJkYWFmZmV1R3ZyNzVJdWR2VWVqbSIsImFuY2hvciI6eyJpZCI6InNlc19kMmM4MmIyZGVmZmVTc3luWFBZeWt5clVaMSIsInRpbWUiOjE3OTg4NDQ1MzUwOTIsImRpcmVjdGlvbiI6InByZXZpb3VzIn19",
+   "next": "eyJwYXJlbnRJRCI6InNlc19kMmM4MmJkYWFmZmV1R3ZyNzVJdWR2VWVqbSIsImFuY2hvciI6eyJpZCI6InNlc19kMmM4MmIyZGVmZmVTc3luWFBZeWt5clVaMSIsInRpbWUiOjE3OTg4NDQ1MzUwOTIsImRpcmVjdGlvbiI6Im5leHQifX0"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"ses_d2c82b2deffeSsynXPYykyrUZ1\",\"parentID\":\"ses_d2c82bdaaffeuGvr75IudvUejm\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"cost\":0.00014647,\"tokens\":{\"input\":31,\"output\":5,\"reasoning\":15,\"cache\":{\"read\":6656,\"write\":0}},\"outcome\":\"succeeded\",\"time\":{\"created\":1798844534079,\"updated\":1798844535092,\"busy\":1798844534110,\"idle\":1798844535099},\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}}],\"cursor\":{\"previous\":\"eyJwYXJlbnRJRCI6InNlc19kMmM4MmJkYWFmZmV1R3ZyNzVJdWR2VWVqbSIsImFuY2hvciI6eyJpZCI6InNlc19kMmM4MmIyZGVmZmVTc3luWFBZeWt5clVaMSIsInRpbWUiOjE3OTg4NDQ1MzUwOTIsImRpcmVjdGlvbiI6InByZXZpb3VzIn19\",\"next\":\"eyJwYXJlbnRJRCI6InNlc19kMmM4MmJkYWFmZmV1R3ZyNzVJdWR2VWVqbSIsImFuY2hvciI6eyJpZCI6InNlc19kMmM4MmIyZGVmZmVTc3luWFBZeWt5clVaMSIsInRpbWUiOjE3OTg4NDQ1MzUwOTIsImRpcmVjdGlvbiI6Im5leHQifX0\"}}"
+}

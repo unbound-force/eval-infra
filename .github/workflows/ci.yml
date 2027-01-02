@@ -53,12 +53,70 @@ jobs:
       - name: Unit tests
         run: bun test
 
-  # Required check. Passes only when scope succeeded and Test ran and
-  # passed (code PRs) or was skipped (chore PRs). A skipped job counts as
-  # passing, so a failed scope job must fail here.
+  # The one test that needs a real 2.x server: it starts the pinned
+  # binary, signs in, creates a session, and stops it (no model call).
+  # The binary pin here moves together with driver/'s @opencode/client
+  # (driver/package.json) and the recorded v2 fixtures
+  # (driver/__tests__/fixtures/v2/) — all three speak the 2.6.6 wire
+  # protocol, and none of them can drift alone.
+  #
+  # 2.x publishes as @opencode/cli (v1 is opencode-ai); the smoke test
+  # itself skips unless `opencode --version` reports 2.x.
+  v2-smoke:
+    name: V2 Smoke
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: driver
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install opencode 2.6.6
+        run: npm install -g @opencode/cli@2.6.6
+
+      - name: Verify the installed binary maps to 2.x
+        # bun exits 0 on a skipped test, so a present-but-unmappable
+        # binary would pass the job without ever driving the server
+        # (DRV-FR-010) — the same false green the readiness-parser bug
+        # once produced. Reuses the driver's own mapping.
+        run: |
+          # shellcheck disable=SC2016
+          # The single quotes are the point: the ${...} template
+          # expressions inside are bun's to evaluate, not the shell's.
+          bun -e '
+            const { detectOpencodeVersion } = await import(`${process.cwd()}/opencode-version.ts`)
+            const run = (cmd, args, cwd) => {
+              const p = Bun.spawnSync({ cmd: [cmd, ...args], cwd, stdout: "pipe", stderr: "pipe" })
+              return { status: p.exitCode, stdout: new TextDecoder().decode(p.stdout), stderr: new TextDecoder().decode(p.stderr) }
+            }
+            const info = detectOpencodeVersion(run, process.cwd())
+            console.log(`opencode ${info.version} — protocol major ${info.major}`)
+            if (info.major !== 2) {
+              console.error(`::error::expected a 2.x opencode, mapped to major ${info.major}`)
+              process.exit(1)
+            }
+          '
+
+      - name: V2 smoke test
+        run: bun test v2-smoke
+
+  # Required check. Passes only when scope succeeded and Test and V2
+  # Smoke ran and passed (code PRs) or were skipped (chore PRs). A
+  # skipped job counts as passing, so a failed scope job must fail
+  # here.
   ci-ok:
     name: CI OK
-    needs: [scope, test]
+    needs: [scope, test, v2-smoke]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -68,8 +126,9 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           CODE: ${{ needs.scope.outputs.code }}
           TEST: ${{ needs.test.result }}
+          V2SMOKE: ${{ needs.v2-smoke.result }}
         run: |
-          echo "scope=$SCOPE code=$CODE test=$TEST"
+          echo "scope=$SCOPE code=$CODE test=$TEST v2-smoke=$V2SMOKE"
           [ "$SCOPE" = success ] || { echo "::error::scope: $SCOPE"; exit 1; }
           case "$CODE" in
             true) want=success ;;
@@ -77,4 +136,5 @@ jobs:
             *) echo "::error::scope code '$CODE'"; exit 1 ;;
           esac
           [ "$TEST" = "$want" ] || { echo "::error::Test: $TEST, want $want"; exit 1; }
+          [ "$V2SMOKE" = "$want" ] || { echo "::error::V2 Smoke: $V2SMOKE, want $want"; exit 1; }
           echo "CI passed."

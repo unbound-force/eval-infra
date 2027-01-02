@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@opencode-ai/sdk": "^1.18.4",
+    "@opencode/client": "2.6.6",
     "yaml": "^2.4.0"
   },
   "devDependencies": {

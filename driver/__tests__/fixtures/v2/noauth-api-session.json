@@ -1,0 +1,9 @@
+{
+ "status": 401,
+ "contentType": "application/json",
+ "body": {
+  "_tag": "UnauthorizedError",
+  "message": "Authentication required"
+ },
+ "text": "{\"_tag\":\"UnauthorizedError\",\"message\":\"Authentication required\"}"
+}

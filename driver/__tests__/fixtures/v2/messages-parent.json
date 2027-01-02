@@ -1,0 +1,126 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "msg_2d37d51550017DYE4zQalV8fUU",
+    "time": {
+     "created": 1798844535134,
+     "firstToken": 1798844535743
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "",
+      "native": {
+       "reasoningField": "reasoning_content"
+      },
+      "time": {
+       "created": 1798844535745
+      }
+     }
+    ]
+   },
+   {
+    "id": "msg_2d37d513e001RkVK1leGtPdWMb",
+    "metadata": {
+     "source": "subagent",
+     "childID": "ses_d2c82b2deffeSsynXPYykyrUZ1",
+     "agent": "subagent",
+     "state": "completed"
+    },
+    "time": {
+     "created": 1798844535117
+    },
+    "text": "<background-result kind=\"subagent\" sessionID=\"ses_d2c82b2deffeSsynXPYykyrUZ1\" state=\"completed\" description=\"Subagent\">\nchild-ok\n</background-result>",
+    "description": "Subagent",
+    "type": "synthetic"
+   },
+   {
+    "id": "msg_2d37d4cd30010hg3lV5uxeifjf",
+    "time": {
+     "created": 1798844533971
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+   },
+   {
+    "id": "msg_2d37d426a0012EBCEJ8IK44UpD",
+    "time": {
+     "created": 1798844531309,
+     "firstToken": 1798844533723,
+     "streamed": 1798844533959,
+     "completed": 1798844533961
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "The user wants me to reply with exactly \"parent-ok\" and nothing else.",
+      "native": {
+       "reasoningField": "reasoning_content"
+      },
+      "time": {
+       "created": 1798844533726,
+       "completed": 1798844533952
+      }
+     },
+     {
+      "type": "text",
+      "text": "parent-ok"
+     }
+    ],
+    "finish": "stop",
+    "rawFinish": "stop",
+    "cost": 0.00015127,
+    "tokens": {
+     "input": 31,
+     "output": 5,
+     "reasoning": 17,
+     "cache": {
+      "read": 6656,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d425b001pbUkeZBrPTQjNa",
+    "time": {
+     "created": 1798844531299
+    },
+    "text": "Reply with exactly the following text and nothing else: parent-ok",
+    "type": "user"
+   },
+   {
+    "id": "msg_2d37d4259001O0Faw7ugsxZHW6",
+    "time": {
+     "created": 1798844531289
+    },
+    "type": "model-switched",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJpZCI6Im1zZ18yZDM3ZDUxNTUwMDE3RFlFNHpRYWxWOGZVVSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0",
+   "next": "eyJpZCI6Im1zZ18yZDM3ZDQyNTkwMDFPMEZhdzd1Z3N4WkhXNiIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"msg_2d37d51550017DYE4zQalV8fUU\",\"time\":{\"created\":1798844535134,\"firstToken\":1798844535743},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798844535745}}]},{\"id\":\"msg_2d37d513e001RkVK1leGtPdWMb\",\"metadata\":{\"source\":\"subagent\",\"childID\":\"ses_d2c82b2deffeSsynXPYykyrUZ1\",\"agent\":\"subagent\",\"state\":\"completed\"},\"time\":{\"created\":1798844535117},\"text\":\"<background-result kind=\\\"subagent\\\" sessionID=\\\"ses_d2c82b2deffeSsynXPYykyrUZ1\\\" state=\\\"completed\\\" description=\\\"Subagent\\\">\\nchild-ok\\n</background-result>\",\"description\":\"Subagent\",\"type\":\"synthetic\"},{\"id\":\"msg_2d37d4cd30010hg3lV5uxeifjf\",\"time\":{\"created\":1798844533971},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"id\":\"msg_2d37d426a0012EBCEJ8IK44UpD\",\"time\":{\"created\":1798844531309,\"firstToken\":1798844533723,\"streamed\":1798844533959,\"completed\":1798844533961},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"The user wants me to reply with exactly \\\"parent-ok\\\" and nothing else.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798844533726,\"completed\":1798844533952}},{\"type\":\"text\",\"text\":\"parent-ok\"}],\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0.00015127,\"tokens\":{\"input\":31,\"output\":5,\"reasoning\":17,\"cache\":{\"read\":6656,\"write\":0}}},{\"id\":\"msg_2d37d425b001pbUkeZBrPTQjNa\",\"time\":{\"created\":1798844531299},\"text\":\"Reply with exactly the following text and nothing else: parent-ok\",\"type\":\"user\"},{\"id\":\"msg_2d37d4259001O0Faw7ugsxZHW6\",\"time\":{\"created\":1798844531289},\"type\":\"model-switched\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\"}}],\"cursor\":{\"previous\":\"eyJpZCI6Im1zZ18yZDM3ZDUxNTUwMDE3RFlFNHpRYWxWOGZVVSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0\",\"next\":\"eyJpZCI6Im1zZ18yZDM3ZDQyNTkwMDFPMEZhdzd1Z3N4WkhXNiIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ\"}}"
+}

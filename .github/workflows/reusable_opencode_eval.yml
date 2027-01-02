@@ -36,10 +36,20 @@ on:
         default: ''
         type: string
       opencode-version:
-        description: 'opencode-ai npm package version; keep it at the driver SDK version (driver/bun.lock)'
+        description: 'opencode version to install; 2.x maps to the @opencode/cli package, 1.x to opencode-ai. Keep it at the driver SDK version (driver/bun.lock)'
         required: false
         default: '1.18.11'
         type: string
+      artifact-name:
+        description: 'Name for the eval-results artifact; must differ when one workflow run calls this twice'
+        required: false
+        default: 'eval-results'
+        type: string
+      post-comment:
+        description: 'Post the eval summary as a PR comment (disable for a second call in the same run, which would race the first on the comment marker)'
+        required: false
+        default: true
+        type: boolean
       model:
         description: 'Model for eval runs, as enmaas/<model id>'
         required: false
@@ -177,7 +187,24 @@ jobs:
         working-directory: .eval-infra/driver
 
       - name: Install opencode
-        run: npm install -g opencode-ai@${{ inputs.opencode-version }}
+        # 2.x publishes as @opencode/cli; 1.x as opencode-ai. The pin
+        # moves together with driver/'s @opencode/client and the
+        # recorded v2 fixtures (see ci.yml's V2 Smoke job). The version
+        # reaches the shell through env and is quoted — never through
+        # ${{ }} interpolation, which any caller's input could turn
+        # into shell syntax — and anything that is not a plain x.y.z
+        # pin fails the job here.
+        env:
+          OPENCODE_VERSION: ${{ inputs.opencode-version }}
+        run: |
+          if [[ ! "$OPENCODE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::opencode-version must be a plain x.y.z pin, got: ${OPENCODE_VERSION:0:64}"
+            exit 1
+          fi
+          case "$OPENCODE_VERSION" in
+            2.*) npm install -g "@opencode/cli@$OPENCODE_VERSION" ;;
+            *) npm install -g "opencode-ai@$OPENCODE_VERSION" ;;
+          esac
 
       - name: Run eval
         id: run
@@ -222,7 +249,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: eval-results
+          name: ${{ inputs.artifact-name }}
           path: eval-out/
           retention-days: 30
 
@@ -230,7 +257,7 @@ jobs:
   post-comment:
     name: Post PR Comment
     needs: eval
-    if: always() && github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request' && inputs.post-comment
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -239,7 +266,7 @@ jobs:
       - name: Download eval artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: eval-results
+          name: ${{ inputs.artifact-name }}
           path: eval-out/
 
       - name: Post or update PR comment

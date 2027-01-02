@@ -1,0 +1,28 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "ses_d2c82ccc7ffeBrA1pXzqryTOrm",
+   "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+   "cost": 0,
+   "tokens": {
+    "input": 0,
+    "output": 0,
+    "reasoning": 0,
+    "cache": {
+     "read": 0,
+     "write": 0
+    }
+   },
+   "time": {
+    "created": 1798844527419,
+    "updated": 1798844527419
+   },
+   "location": {
+    "directory": "/tmp/opencode/v2-record-proj"
+   }
+  }
+ },
+ "text": "{\"data\":{\"id\":\"ses_d2c82ccc7ffeBrA1pXzqryTOrm\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"time\":{\"created\":1798844527419,\"updated\":1798844527419},\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}}}"
+}

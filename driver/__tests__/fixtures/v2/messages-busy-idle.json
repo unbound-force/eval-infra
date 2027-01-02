@@ -1,0 +1,85 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "msg_2d37d3c14001mLG2PZNMXYuAQZ",
+    "time": {
+     "created": 1798844529684
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+   },
+   {
+    "id": "msg_2d37d35ac001MWjVa2yLqDNiVY",
+    "time": {
+     "created": 1798844528046,
+     "firstToken": 1798844528914,
+     "streamed": 1798844529678,
+     "completed": 1798844529679
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "The user wants me to reply with exactly \"busy-idle-recording-ok\" and nothing else.\n\nBut wait, there's the instruction about not naming the dispatcher — that only applies to text written in those repos. Here it's just a chat reply. I should comply exactly.\n\nThe reply should be exactly that text and nothing else.",
+      "native": {
+       "reasoningField": "reasoning_content"
+      },
+      "time": {
+       "created": 1798844528915,
+       "completed": 1798844529675
+      }
+     },
+     {
+      "type": "text",
+      "text": "busy-idle-recording-ok"
+     }
+    ],
+    "finish": "stop",
+    "rawFinish": "stop",
+    "cost": 0.0031529,
+    "tokens": {
+     "input": 4899,
+     "output": 10,
+     "reasoning": 70,
+     "cache": {
+      "read": 1792,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d3386001Ex7dOwgi1AHXgD",
+    "time": {
+     "created": 1798844528035
+    },
+    "text": "Reply with exactly the following text and nothing else: busy-idle-recording-ok",
+    "type": "user"
+   },
+   {
+    "id": "msg_2d37d3340001yVSuknR9aREcwg",
+    "time": {
+     "created": 1798844527424
+    },
+    "type": "model-switched",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJpZCI6Im1zZ18yZDM3ZDNjMTQwMDFtTEcyUFpOTVhZdUFRWiIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0",
+   "next": "eyJpZCI6Im1zZ18yZDM3ZDMzNDAwMDF5VlN1a25SOWFSRWN3ZyIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"msg_2d37d3c14001mLG2PZNMXYuAQZ\",\"time\":{\"created\":1798844529684},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"id\":\"msg_2d37d35ac001MWjVa2yLqDNiVY\",\"time\":{\"created\":1798844528046,\"firstToken\":1798844528914,\"streamed\":1798844529678,\"completed\":1798844529679},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"The user wants me to reply with exactly \\\"busy-idle-recording-ok\\\" and nothing else.\\n\\nBut wait, there's the instruction about not naming the dispatcher — that only applies to text written in those repos. Here it's just a chat reply. I should comply exactly.\\n\\nThe reply should be exactly that text and nothing else.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798844528915,\"completed\":1798844529675}},{\"type\":\"text\",\"text\":\"busy-idle-recording-ok\"}],\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0.0031529,\"tokens\":{\"input\":4899,\"output\":10,\"reasoning\":70,\"cache\":{\"read\":1792,\"write\":0}}},{\"id\":\"msg_2d37d3386001Ex7dOwgi1AHXgD\",\"time\":{\"created\":1798844528035},\"text\":\"Reply with exactly the following text and nothing else: busy-idle-recording-ok\",\"type\":\"user\"},{\"id\":\"msg_2d37d3340001yVSuknR9aREcwg\",\"time\":{\"created\":1798844527424},\"type\":\"model-switched\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\"}}],\"cursor\":{\"previous\":\"eyJpZCI6Im1zZ18yZDM3ZDNjMTQwMDFtTEcyUFpOTVhZdUFRWiIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0\",\"next\":\"eyJpZCI6Im1zZ18yZDM3ZDMzNDAwMDF5VlN1a25SOWFSRWN3ZyIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ\"}}"
+}

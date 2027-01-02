@@ -1,0 +1,161 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "msg_2d37d5c82001IZPtYGiutvfWC4",
+    "time": {
+     "created": 1798844537986
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+   },
+   {
+    "id": "msg_2d37d5b2d001sFu1zJiQYX53c6",
+    "time": {
+     "created": 1798844537647,
+     "firstToken": 1798844537981,
+     "streamed": 1798844537984,
+     "completed": 1798844537984
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "You chose **red**."
+     }
+    ],
+    "finish": "stop",
+    "rawFinish": "stop",
+    "cost": 0.0030762,
+    "tokens": {
+     "input": 5064,
+     "output": 7,
+     "reasoning": 0,
+     "cache": {
+      "read": 1750,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d583b0011JvYuZIZvlSChj",
+    "time": {
+     "created": 1798844536893,
+     "firstToken": 1798844537383,
+     "streamed": 1798844537491,
+     "completed": 1798844537637
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "The user wants me to use the ask tool, which maps to the `question` tool here. They want exactly two options, red and blue. Let me invoke it.",
+      "native": {
+       "reasoningField": "reasoning_content"
+      },
+      "time": {
+       "created": 1798844537384,
+       "completed": 1798844537487
+      }
+     },
+     {
+      "type": "tool",
+      "id": "call_085c50532c384034913afb23",
+      "name": "question",
+      "executed": false,
+      "state": {
+       "status": "completed",
+       "input": {
+        "questions": [
+         {
+          "question": "Which color do you prefer?",
+          "header": "Color",
+          "options": [
+           {
+            "label": "red",
+            "description": "Red"
+           },
+           {
+            "label": "blue",
+            "description": "Blue"
+           }
+          ]
+         }
+        ]
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "User has answered your questions: \"Which color do you prefer?\"=\"red\". You can now continue with the user's answers in mind."
+        }
+       ],
+       "metadata": {
+        "answers": [
+         [
+          "red"
+         ]
+        ],
+        "truncated": false
+       }
+      },
+      "time": {
+       "created": 1798844537441,
+       "ran": 1798844537490,
+       "completed": 1798844537636
+      }
+     }
+    ],
+    "finish": "tool-calls",
+    "rawFinish": "tool_calls",
+    "cost": 0.0032508,
+    "tokens": {
+     "input": 4907,
+     "output": 84,
+     "reasoning": 35,
+     "cache": {
+      "read": 1750,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d582e001B1NiW3PFxcPBjB",
+    "time": {
+     "created": 1798844536885
+    },
+    "text": "Use the ask tool to ask me this question with exactly these two options: 'Which color do you prefer?' with options 'red' and 'blue'. Do not answer the question yourself. Wait for my reply.",
+    "type": "user"
+   },
+   {
+    "id": "msg_2d37d582c001NgMV1jSDc4Wv05",
+    "time": {
+     "created": 1798844536876
+    },
+    "type": "model-switched",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJpZCI6Im1zZ18yZDM3ZDVjODIwMDFJWlB0WUdpdXR2ZldDNCIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0",
+   "next": "eyJpZCI6Im1zZ18yZDM3ZDU4MmMwMDFOZ01WMWpTRGM0V3YwNSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"msg_2d37d5c82001IZPtYGiutvfWC4\",\"time\":{\"created\":1798844537986},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"id\":\"msg_2d37d5b2d001sFu1zJiQYX53c6\",\"time\":{\"created\":1798844537647,\"firstToken\":1798844537981,\"streamed\":1798844537984,\"completed\":1798844537984},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"You chose **red**.\"}],\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0.0030762,\"tokens\":{\"input\":5064,\"output\":7,\"reasoning\":0,\"cache\":{\"read\":1750,\"write\":0}}},{\"id\":\"msg_2d37d583b0011JvYuZIZvlSChj\",\"time\":{\"created\":1798844536893,\"firstToken\":1798844537383,\"streamed\":1798844537491,\"completed\":1798844537637},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"The user wants me to use the ask tool, which maps to the `question` tool here. They want exactly two options, red and blue. Let me invoke it.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798844537384,\"completed\":1798844537487}},{\"type\":\"tool\",\"id\":\"call_085c50532c384034913afb23\",\"name\":\"question\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"questions\":[{\"question\":\"Which color do you prefer?\",\"header\":\"Color\",\"options\":[{\"label\":\"red\",\"description\":\"Red\"},{\"label\":\"blue\",\"description\":\"Blue\"}]}]},\"content\":[{\"type\":\"text\",\"text\":\"User has answered your questions: \\\"Which color do you prefer?\\\"=\\\"red\\\". You can now continue with the user's answers in mind.\"}],\"metadata\":{\"answers\":[[\"red\"]],\"truncated\":false}},\"time\":{\"created\":1798844537441,\"ran\":1798844537490,\"completed\":1798844537636}}],\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0.0032508,\"tokens\":{\"input\":4907,\"output\":84,\"reasoning\":35,\"cache\":{\"read\":1750,\"write\":0}}},{\"id\":\"msg_2d37d582e001B1NiW3PFxcPBjB\",\"time\":{\"created\":1798844536885},\"text\":\"Use the ask tool to ask me this question with exactly these two options: 'Which color do you prefer?' with options 'red' and 'blue'. Do not answer the question yourself. Wait for my reply.\",\"type\":\"user\"},{\"id\":\"msg_2d37d582c001NgMV1jSDc4Wv05\",\"time\":{\"created\":1798844536876},\"type\":\"model-switched\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\"}}],\"cursor\":{\"previous\":\"eyJpZCI6Im1zZ18yZDM3ZDVjODIwMDFJWlB0WUdpdXR2ZldDNCIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0\",\"next\":\"eyJpZCI6Im1zZ18yZDM3ZDU4MmMwMDFOZ01WMWpTRGM0V3YwNSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ\"}}"
+}

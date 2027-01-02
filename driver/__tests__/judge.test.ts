@@ -1,19 +1,22 @@
 /**
- * Unit tests for judge.ts — rubric parsing and prompt construction.
+ * Unit tests for judge.ts.
  *
  * Tests cover:
- * - parseRubric() with valid rubric markdown
- * - parseRubric() with missing frontmatter
- * - parseRubric() with weights that don't sum to 1.0
- * - parseRubric() with empty criteria sections
- * - buildJudgePrompt() output structure
- *
- * Note: callJudgeModel() and judge() are integration tests requiring
- * a running opencode server and are not tested here.
+ * - parseRubric() frontmatter, criteria, and error cases
+ * - buildJudgePrompt() structure and truncation
+ * - the v2 judge flow end to end against a fake 2.6.6 server: the
+ *   judge starts its own instance (ephemeral port) through the
+ *   version-selected factory, creates its session and prompts through
+ *   the v2 transport, reads the reply from the persisted messages,
+ *   and stops its server with the port freed (DRV-FR-007).
  */
-
-import { describe, expect, test } from "bun:test"
-import { parseRubric, buildJudgePrompt } from "../judge.ts"
+import { afterEach, describe, expect, test } from "bun:test"
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, join } from "node:path"
+import { buildJudgePrompt, judge, parseRubric } from "../judge.ts"
+import { isListening } from "../opencode-driver.ts"
+import { withEnv } from "../workdir.ts"
 
 // ── parseRubric tests ────────────────────────────────────────
 
@@ -174,4 +177,226 @@ describe("buildJudgePrompt", () => {
     // Should be truncated to 50k chars
     expect(prompt.length).toBeLessThan(100_000)
   })
+})
+
+// ── v2 judge flow ────────────────────────────────────────────
+
+const dirs: string[] = []
+
+function tempDir(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** The one-time password the fake server prints (never the real format). */
+const V2_FAKE_PASSWORD = "judge-secret-token-" + "x".repeat(28)
+
+/** One logged fake-server request: which route, with what body. */
+type JudgeRequest = { name: string; body: Record<string, unknown> }
+
+/** The fake's request log, one JSON entry per line. */
+function readRequests(bin: string): JudgeRequest[] {
+  const file = join(bin, "requests.jsonl")
+  if (!existsSync(file)) return []
+  return readFileSync(file, "utf-8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as JudgeRequest)
+}
+
+/** The ports every fake instance announced, in order. */
+function readPorts(bin: string): number[] {
+  const file = join(bin, "ports")
+  if (!existsSync(file)) return []
+  return readFileSync(file, "utf-8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map(Number)
+}
+
+/**
+ * Write a fake 2.6.6 opencode whose judge session replies with the
+ * texts in `replies` — one per prompt, tracked in a counter file so a
+ * retry against a fresh instance picks the next text. Ports are
+ * announced in `bin/ports`, request bodies in `bin/requests.jsonl`.
+ */
+function writeJudgeBinary(bin: string, replies: string[]): void {
+  const requestsFile = join(bin, "requests.jsonl")
+  const countFile = join(bin, "prompts")
+  const portsFile = join(bin, "ports")
+  writeFileSync(
+    join(bin, "opencode"),
+    `#!/usr/bin/env bun
+if (process.argv.includes("--version")) { console.log("2.6.6"); process.exit(0) }
+const fs = require("node:fs")
+const port = Number(process.argv[process.argv.indexOf("--port") + 1])
+const replies = ${JSON.stringify(replies)}
+const senders = []
+const log = (name, body) =>
+  fs.appendFileSync(${JSON.stringify(requestsFile)}, JSON.stringify({ name, body }) + "\\n")
+const server = Bun.serve({
+  hostname: "127.0.0.1", port,
+  fetch: async (req) => {
+    const path = new URL(req.url).pathname
+    if (path === "/api/event") {
+      const enc = new TextEncoder()
+      const stream = new ReadableStream({
+        start(controller) {
+          const send = (obj) => controller.enqueue(enc.encode("data: " + JSON.stringify(obj) + "\\n\\n"))
+          // The real server opens the connection with server.connected.
+          send({ type: "server.connected", data: {} })
+          senders.push(send)
+        },
+      })
+      return new Response(stream, { headers: { "content-type": "text/event-stream" } })
+    }
+    if (path === "/api/info") return Response.json({ version: "2.6.6" })
+    if (path === "/api/session" && req.method === "POST") {
+      log("create", JSON.parse(await req.text()))
+      return Response.json({ data: { id: "ses_v2judge" } })
+    }
+    // collectTrajectory's children walk: no child sessions.
+    if (path === "/api/session" && req.method === "GET") return Response.json({ data: [] })
+    if (path === "/api/session/ses_v2judge/model" && req.method === "POST") {
+      log("model", JSON.parse(await req.text()))
+      return new Response(null, { status: 204 })
+    }
+    if (path === "/api/session/ses_v2judge/prompt" && req.method === "POST") {
+      log("prompt", JSON.parse(await req.text()))
+      const count = Number(fs.existsSync(${JSON.stringify(countFile)}) ? fs.readFileSync(${JSON.stringify(countFile)}, "utf-8") : "0") + 1
+      fs.writeFileSync(${JSON.stringify(countFile)}, String(count))
+      // Model the real server's processing latency: execution starts,
+      // then completes, a moment after the prompt is accepted.
+      setTimeout(() => {
+        for (const send of senders) {
+          send({ type: "session.execution.started", data: { sessionID: "ses_v2judge" } })
+          send({ type: "session.execution.succeeded", data: { sessionID: "ses_v2judge" } })
+        }
+      }, 50)
+      return Response.json({ data: { id: "msg_prompt" } })
+    }
+    if (path === "/api/session/ses_v2judge/message" && req.method === "GET") {
+      const count = Number(fs.readFileSync(${JSON.stringify(countFile)}, "utf-8"))
+      const text = replies[Math.min(count - 1, replies.length - 1)]
+      return Response.json({ data: [
+        { id: "msg_u", type: "user", time: { created: 1 }, content: [{ type: "text", text: "judge prompt" }] },
+        { id: "msg_a", type: "assistant",
+          time: { created: 2, firstToken: 3, streamed: true, completed: 4 },
+          agent: "build", model: { id: "judge-model-fake", providerID: "opencode", variant: "default" },
+          content: [{ type: "text", text }], finish: "stop", cost: 0.001,
+          tokens: { input: 10, output: 5, reasoning: 0, cache: { read: 0, write: 0 } } },
+      ] })
+    }
+    return Response.json({})
+  },
+})
+fs.appendFileSync(${JSON.stringify(portsFile)}, String(server.port) + "\\n")
+console.log("server listening on http://127.0.0.1:" + server.port)
+console.log("server password " + ${JSON.stringify(V2_FAKE_PASSWORD)})
+process.on("SIGTERM", () => process.exit(0))
+`,
+  )
+  chmodSync(join(bin, "opencode"), 0o755)
+}
+
+/** A two-criterion rubric with unequal weights. */
+function writeRubric(dir: string): string {
+  const path = join(dir, "rubric.md")
+  writeFileSync(
+    path,
+    `---
+rubric_version: "1"
+pass_threshold: 0.50
+weights:
+  completeness: 0.60
+  correctness: 0.40
+---
+
+## completeness
+Everything the task asked for is present.
+
+## correctness
+What is there works.
+`,
+  )
+  return path
+}
+
+const VERDICT = JSON.stringify({
+  scores: { completeness: 0.9, correctness: 0.8 },
+  reasoning: "Solid work",
+})
+
+describe("judge on v2", () => {
+  test("judges a fixture against a fake v2 server", async () => {
+    const bin = tempDir("eval-fake-v2-judge-")
+    writeJudgeBinary(bin, [VERDICT])
+    const rubric = writeRubric(tempDir("eval-judge-"))
+
+    const result = await withEnv({ PATH: `${bin}${delimiter}${process.env.PATH}` }, () =>
+      judge({
+        rubricPath: rubric,
+        transcript: "the agent shipped the feature",
+        workdirDiff: "",
+        model: "opencode/judge-model-fake",
+      }),
+    )
+
+    // 0.9 * 0.6 + 0.8 * 0.4 = 0.86 against the 0.5 threshold.
+    expect(result.scores).toEqual({ completeness: 0.9, correctness: 0.8 })
+    expect(result.composite).toBeCloseTo(0.86, 10)
+    expect(result.passed).toBe(true)
+    expect(result.reasoning).toBe("Solid work")
+
+    const requests = readRequests(bin)
+    // The judge session is created titled, with no permission pre-grant.
+    expect(requests.find((r) => r.name === "create")?.body).toEqual({ title: "judge" })
+    // v2 carries the model on the session: it was selected before the prompt.
+    expect(requests.find((r) => r.name === "model")?.body).toEqual({
+      model: { providerID: "opencode", id: "judge-model-fake" },
+    })
+    // The prompt carried the built judge prompt: criteria and transcript.
+    const promptBody = String(requests.find((r) => r.name === "prompt")?.body.text ?? "")
+    expect(promptBody).toContain("expert evaluator")
+    expect(promptBody).toContain("completeness")
+    expect(promptBody).toContain("the agent shipped the feature")
+
+    // One server instance, stopped with its port freed.
+    const ports = readPorts(bin)
+    expect(ports).toHaveLength(1)
+    expect(await isListening("127.0.0.1", ports[0])).toBe(false)
+  }, 30_000)
+
+  test("retries once when the first reply is not JSON", async () => {
+    const bin = tempDir("eval-fake-v2-judge-")
+    writeJudgeBinary(bin, ["I cannot answer that.", VERDICT])
+    const rubric = writeRubric(tempDir("eval-judge-"))
+
+    const result = await withEnv({ PATH: `${bin}${delimiter}${process.env.PATH}` }, () =>
+      judge({
+        rubricPath: rubric,
+        transcript: "the agent shipped the feature",
+        workdirDiff: "",
+        model: "opencode/judge-model-fake",
+      }),
+    )
+
+    expect(result.composite).toBeCloseTo(0.86, 10)
+    expect(result.passed).toBe(true)
+
+    // The failed parse burned the first attempt: two server instances
+    // (one per attempt), both stopped with their ports freed.
+    const ports = readPorts(bin)
+    expect(ports).toHaveLength(2)
+    for (const port of ports) {
+      expect(await isListening("127.0.0.1", port)).toBe(false)
+    }
+  }, 30_000)
 })

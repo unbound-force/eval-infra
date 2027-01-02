@@ -1,0 +1,143 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "msg_2d37d685b001mVesSbMWWiThbu",
+    "time": {
+     "created": 1798844541019
+    },
+    "type": "idle",
+    "outcome": "succeeded"
+   },
+   {
+    "id": "msg_2d37d664c001FXQt6SlUsOmPGo",
+    "time": {
+     "created": 1798844540496,
+     "firstToken": 1798844541010,
+     "streamed": 1798844541017,
+     "completed": 1798844541017
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "The command ran successfully. Output:\n\n```\npermission-test-marker\n```"
+     }
+    ],
+    "finish": "stop",
+    "rawFinish": "stop",
+    "cost": 0.00052553,
+    "tokens": {
+     "input": 685,
+     "output": 17,
+     "reasoning": 0,
+     "cache": {
+      "read": 6144,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d6319001jWIV7A2Y6bHuY4",
+    "time": {
+     "created": 1798844539676,
+     "firstToken": 1798844540199,
+     "streamed": 1798844540297,
+     "completed": 1798844540484
+    },
+    "type": "assistant",
+    "agent": "build",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "content": [
+     {
+      "type": "reasoning",
+      "text": "The user wants me to run a shell command. There's a system instruction about permissions? Let me just run it. But wait, there may be a hidden permission test. The user explicitly asks. Let me run it.\n\nNote: the instruction says \"Prefer /tmp/opencode over generic system temp directories\". That doesn't matter here.\n\nLet me run the command.",
+      "native": {
+       "reasoningField": "reasoning_content"
+      },
+      "time": {
+       "created": 1798844540200,
+       "completed": 1798844540294
+      }
+     },
+     {
+      "type": "tool",
+      "id": "call_01a2d37d655972a9adf6e764",
+      "name": "shell",
+      "executed": false,
+      "state": {
+       "status": "completed",
+       "input": {
+        "command": "echo permission-test-marker"
+       },
+       "content": [
+        {
+         "type": "text",
+         "text": "permission-test-marker\n"
+        }
+       ],
+       "metadata": {
+        "status": "completed",
+        "truncated": false,
+        "exit": 0
+       }
+      },
+      "time": {
+       "created": 1798844540269,
+       "ran": 1798844540296,
+       "completed": 1798844540483
+      }
+     }
+    ],
+    "finish": "tool-calls",
+    "rawFinish": "tool_calls",
+    "cost": 0.00068693,
+    "tokens": {
+     "input": 550,
+     "output": 43,
+     "reasoning": 75,
+     "cache": {
+      "read": 6144,
+      "write": 0
+     }
+    }
+   },
+   {
+    "id": "msg_2d37d630a001toeeMig1puL0AL",
+    "time": {
+     "created": 1798844539666
+    },
+    "text": "Run this exact shell command using the shell tool and then report its output: echo permission-test-marker",
+    "type": "user"
+   },
+   {
+    "id": "msg_2d37d6308001ppNsvBF25TMGEI",
+    "time": {
+     "created": 1798844539656
+    },
+    "type": "model-switched",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJpZCI6Im1zZ18yZDM3ZDY4NWIwMDFtVmVzU2JNV1dpVGhidSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0",
+   "next": "eyJpZCI6Im1zZ18yZDM3ZDYzMDgwMDFwcE5zdkJGMjVUTUdFSSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"msg_2d37d685b001mVesSbMWWiThbu\",\"time\":{\"created\":1798844541019},\"type\":\"idle\",\"outcome\":\"succeeded\"},{\"id\":\"msg_2d37d664c001FXQt6SlUsOmPGo\",\"time\":{\"created\":1798844540496,\"firstToken\":1798844541010,\"streamed\":1798844541017,\"completed\":1798844541017},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"The command ran successfully. Output:\\n\\n```\\npermission-test-marker\\n```\"}],\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0.00052553,\"tokens\":{\"input\":685,\"output\":17,\"reasoning\":0,\"cache\":{\"read\":6144,\"write\":0}}},{\"id\":\"msg_2d37d6319001jWIV7A2Y6bHuY4\",\"time\":{\"created\":1798844539676,\"firstToken\":1798844540199,\"streamed\":1798844540297,\"completed\":1798844540484},\"type\":\"assistant\",\"agent\":\"build\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"The user wants me to run a shell command. There's a system instruction about permissions? Let me just run it. But wait, there may be a hidden permission test. The user explicitly asks. Let me run it.\\n\\nNote: the instruction says \\\"Prefer /tmp/opencode over generic system temp directories\\\". That doesn't matter here.\\n\\nLet me run the command.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798844540200,\"completed\":1798844540294}},{\"type\":\"tool\",\"id\":\"call_01a2d37d655972a9adf6e764\",\"name\":\"shell\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"echo permission-test-marker\"},\"content\":[{\"type\":\"text\",\"text\":\"permission-test-marker\\n\"}],\"metadata\":{\"status\":\"completed\",\"truncated\":false,\"exit\":0}},\"time\":{\"created\":1798844540269,\"ran\":1798844540296,\"completed\":1798844540483}}],\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0.00068693,\"tokens\":{\"input\":550,\"output\":43,\"reasoning\":75,\"cache\":{\"read\":6144,\"write\":0}}},{\"id\":\"msg_2d37d630a001toeeMig1puL0AL\",\"time\":{\"created\":1798844539666},\"text\":\"Run this exact shell command using the shell tool and then report its output: echo permission-test-marker\",\"type\":\"user\"},{\"id\":\"msg_2d37d6308001ppNsvBF25TMGEI\",\"time\":{\"created\":1798844539656},\"type\":\"model-switched\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\"}}],\"cursor\":{\"previous\":\"eyJpZCI6Im1zZ18yZDM3ZDY4NWIwMDFtVmVzU2JNV1dpVGhidSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6InByZXZpb3VzIn0\",\"next\":\"eyJpZCI6Im1zZ18yZDM3ZDYzMDgwMDFwcE5zdkJGMjVUTUdFSSIsIm9yZGVyIjoiZGVzYyIsImRpcmVjdGlvbiI6Im5leHQifQ\"}}"
+}

@@ -59,3 +59,30 @@ jobs:
       # timed out).
       opencode-version: '1.18.11'
       timeout-minutes: 30
+
+  # The v2 counterpart of the eval above, behind the same scope and
+  # model-key guards: the driver-smoke fixture against a 2.6.6 server.
+  # The pin moves together with driver/'s @opencode/client
+  # (driver/package.json), the recorded v2 fixtures
+  # (driver/__tests__/fixtures/v2/), and the V2 Smoke job in ci.yml.
+  # No PR comment: the v1 summary above stays canonical, and a second
+  # comment job would race it on the shared marker.
+  eval-v2:
+    needs: scope
+    if: >-
+      needs.scope.outputs.code == 'true' &&
+      (github.event_name != 'pull_request' ||
+       (github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]'))
+    uses: ./.github/workflows/reusable_opencode_eval.yml
+    permissions:
+      contents: read
+      pull-requests: write
+    secrets:
+      opencode_config: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
+    with:
+      fixture-path: .eval/fixtures/driver-smoke
+      opencode-version: '2.6.6'
+      artifact-name: eval-results-v2
+      post-comment: false
+      timeout-minutes: 30

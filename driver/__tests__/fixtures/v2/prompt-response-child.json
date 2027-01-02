@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "msg_2d37d4d58001zeMZhhCcwY0ego",
+   "sessionID": "ses_d2c82b2deffeSsynXPYykyrUZ1",
+   "time": {
+    "created": 1798844534106
+   },
+   "type": "user",
+   "payload": {
+    "text": "Reply with exactly the following text and nothing else: child-ok"
+   },
+   "delivery": "steer"
+  }
+ },
+ "text": "{\"data\":{\"id\":\"msg_2d37d4d58001zeMZhhCcwY0ego\",\"sessionID\":\"ses_d2c82b2deffeSsynXPYykyrUZ1\",\"time\":{\"created\":1798844534106},\"type\":\"user\",\"payload\":{\"text\":\"Reply with exactly the following text and nothing else: child-ok\"},\"delivery\":\"steer\"}}"
+}

@@ -1,0 +1,204 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "ses_d2c82bdaaffeuGvr75IudvUejm",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "cost": 0.00020007,
+    "tokens": {
+     "input": 479,
+     "output": 13,
+     "reasoning": 17,
+     "cache": {
+      "read": 6656,
+      "write": 0
+     }
+    },
+    "outcome": "succeeded",
+    "time": {
+     "created": 1798844531286,
+     "updated": 1798844535740,
+     "busy": 1798844535108,
+     "idle": 1798844533971
+    },
+    "title": "Exact reply instruction",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c82ccc7ffeBrA1pXzqryTOrm",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "cost": 0.0032021000000000003,
+    "tokens": {
+     "input": 5351,
+     "output": 18,
+     "reasoning": 70,
+     "cache": {
+      "read": 1792,
+      "write": 0
+     }
+    },
+    "outcome": "succeeded",
+    "time": {
+     "created": 1798844527419,
+     "updated": 1798844529679,
+     "busy": 1798844528026,
+     "idle": 1798844529684
+    },
+    "title": "Exact text request label",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c8fcc6effeGvwVyNN0jDe7wx",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "cost": 0.00349391,
+    "tokens": {
+     "input": 5731,
+     "output": 65,
+     "reasoning": 19,
+     "cache": {
+      "read": 8192,
+      "write": 0
+     }
+    },
+    "outcome": "succeeded",
+    "time": {
+     "created": 1798843675538,
+     "updated": 1798843676581,
+     "busy": 1798843675546,
+     "idle": 1798843676583
+    },
+    "title": "Bash permission test marker",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c8fd843ffeF4nZUOziPph5z8",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "model": {
+     "id": "deepseek-v4.1-flash-fast",
+     "providerID": "opencode",
+     "variant": "default"
+    },
+    "cost": 0.00676217,
+    "tokens": {
+     "input": 10708,
+     "output": 105,
+     "reasoning": 125,
+     "cache": {
+      "read": 3456,
+      "write": 0
+     }
+    },
+    "outcome": "succeeded",
+    "time": {
+     "created": 1798843672509,
+     "updated": 1798843673963,
+     "busy": 1798843672517,
+     "idle": 1798843673966
+    },
+    "title": "Red or blue preference",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c8fe02fffelyoxOmilM6UjRl",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "cost": 0.0000488,
+    "tokens": {
+     "input": 448,
+     "output": 8,
+     "reasoning": 0,
+     "cache": {
+      "read": 0,
+      "write": 0
+     }
+    },
+    "outcome": "failed",
+    "time": {
+     "created": 1798843670481,
+     "updated": 1798843670979,
+     "busy": 1798843670810,
+     "idle": 1798843670871
+    },
+    "title": "Exact text request",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c8fe71effe6HAF27RtClfoFZ",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "cost": 0.0000492,
+    "tokens": {
+     "input": 452,
+     "output": 8,
+     "reasoning": 0,
+     "cache": {
+      "read": 0,
+      "write": 0
+     }
+    },
+    "outcome": "failed",
+    "time": {
+     "created": 1798843668706,
+     "updated": 1798843669317,
+     "busy": 1798843668716,
+     "idle": 1798843668829
+    },
+    "title": "Exact-text reply request",
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   },
+   {
+    "id": "ses_d2c91226cffeczp78YnDGad25C",
+    "projectID": "6af1345222cfbfbde71959e26442a228f8138509",
+    "cost": 0,
+    "tokens": {
+     "input": 0,
+     "output": 0,
+     "reasoning": 0,
+     "cache": {
+      "read": 0,
+      "write": 0
+     }
+    },
+    "time": {
+     "created": 1798843587989,
+     "updated": 1798843587989
+    },
+    "location": {
+     "directory": "/tmp/opencode/v2-record-proj"
+    }
+   }
+  ],
+  "cursor": {
+   "previous": "eyJwYXJlbnRJRCI6Im51bGwiLCJhbmNob3IiOnsiaWQiOiJzZXNfZDJjODJiZGFhZmZldUd2cjc1SXVkdlVlam0iLCJ0aW1lIjoxNzk4ODQ0NTM1NzQwLCJkaXJlY3Rpb24iOiJwcmV2aW91cyJ9fQ",
+   "next": "eyJwYXJlbnRJRCI6Im51bGwiLCJhbmNob3IiOnsiaWQiOiJzZXNfZDJjOTEyMjZjZmZlY3pwNzhZbkRHYWQyNUMiLCJ0aW1lIjoxNzk4ODQzNTg3OTg5LCJkaXJlY3Rpb24iOiJuZXh0In19"
+  }
+ },
+ "text": "{\"data\":[{\"id\":\"ses_d2c82bdaaffeuGvr75IudvUejm\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"cost\":0.00020007,\"tokens\":{\"input\":479,\"output\":13,\"reasoning\":17,\"cache\":{\"read\":6656,\"write\":0}},\"outcome\":\"succeeded\",\"time\":{\"created\":1798844531286,\"updated\":1798844535740,\"busy\":1798844535108,\"idle\":1798844533971},\"title\":\"Exact reply instruction\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c82ccc7ffeBrA1pXzqryTOrm\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"cost\":0.0032021000000000003,\"tokens\":{\"input\":5351,\"output\":18,\"reasoning\":70,\"cache\":{\"read\":1792,\"write\":0}},\"outcome\":\"succeeded\",\"time\":{\"created\":1798844527419,\"updated\":1798844529679,\"busy\":1798844528026,\"idle\":1798844529684},\"title\":\"Exact text request label\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c8fcc6effeGvwVyNN0jDe7wx\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"cost\":0.00349391,\"tokens\":{\"input\":5731,\"output\":65,\"reasoning\":19,\"cache\":{\"read\":8192,\"write\":0}},\"outcome\":\"succeeded\",\"time\":{\"created\":1798843675538,\"updated\":1798843676581,\"busy\":1798843675546,\"idle\":1798843676583},\"title\":\"Bash permission test marker\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c8fd843ffeF4nZUOziPph5z8\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"model\":{\"id\":\"deepseek-v4.1-flash-fast\",\"providerID\":\"opencode\",\"variant\":\"default\"},\"cost\":0.00676217,\"tokens\":{\"input\":10708,\"output\":105,\"reasoning\":125,\"cache\":{\"read\":3456,\"write\":0}},\"outcome\":\"succeeded\",\"time\":{\"created\":1798843672509,\"updated\":1798843673963,\"busy\":1798843672517,\"idle\":1798843673966},\"title\":\"Red or blue preference\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c8fe02fffelyoxOmilM6UjRl\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"cost\":0.0000488,\"tokens\":{\"input\":448,\"output\":8,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"outcome\":\"failed\",\"time\":{\"created\":1798843670481,\"updated\":1798843670979,\"busy\":1798843670810,\"idle\":1798843670871},\"title\":\"Exact text request\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c8fe71effe6HAF27RtClfoFZ\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"cost\":0.0000492,\"tokens\":{\"input\":452,\"output\":8,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"outcome\":\"failed\",\"time\":{\"created\":1798843668706,\"updated\":1798843669317,\"busy\":1798843668716,\"idle\":1798843668829},\"title\":\"Exact-text reply request\",\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}},{\"id\":\"ses_d2c91226cffeczp78YnDGad25C\",\"projectID\":\"6af1345222cfbfbde71959e26442a228f8138509\",\"cost\":0,\"tokens\":{\"input\":0,\"output\":0,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}},\"time\":{\"created\":1798843587989,\"updated\":1798843587989},\"location\":{\"directory\":\"/tmp/opencode/v2-record-proj\"}}],\"cursor\":{\"previous\":\"eyJwYXJlbnRJRCI6Im51bGwiLCJhbmNob3IiOnsiaWQiOiJzZXNfZDJjODJiZGFhZmZldUd2cjc1SXVkdlVlam0iLCJ0aW1lIjoxNzk4ODQ0NTM1NzQwLCJkaXJlY3Rpb24iOiJwcmV2aW91cyJ9fQ\",\"next\":\"eyJwYXJlbnRJRCI6Im51bGwiLCJhbmNob3IiOnsiaWQiOiJzZXNfZDJjOTEyMjZjZmZlY3pwNzhZbkRHYWQyNUMiLCJ0aW1lIjoxNzk4ODQzNTg3OTg5LCJkaXJlY3Rpb24iOiJuZXh0In19\"}}"
+}

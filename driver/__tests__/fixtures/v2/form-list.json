@@ -1,0 +1,42 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": [
+   {
+    "id": "frm_2d37d5a950017E8zTJbIW6ULIt",
+    "sessionID": "ses_d2c82a7d6ffefE8pEHSWPnngNL",
+    "title": "Questions",
+    "metadata": {
+     "kind": "question",
+     "tool": {
+      "messageID": "msg_2d37d583b0011JvYuZIZvlSChj",
+      "id": "call_085c50532c384034913afb23"
+     }
+    },
+    "fields": [
+     {
+      "key": "q0",
+      "title": "Color",
+      "description": "Which color do you prefer?",
+      "type": "string",
+      "options": [
+       {
+        "value": "red",
+        "label": "red",
+        "description": "Red"
+       },
+       {
+        "value": "blue",
+        "label": "blue",
+        "description": "Blue"
+       }
+      ],
+      "custom": true
+     }
+    ]
+   }
+  ]
+ },
+ "text": "{\"data\":[{\"id\":\"frm_2d37d5a950017E8zTJbIW6ULIt\",\"sessionID\":\"ses_d2c82a7d6ffefE8pEHSWPnngNL\",\"title\":\"Questions\",\"metadata\":{\"kind\":\"question\",\"tool\":{\"messageID\":\"msg_2d37d583b0011JvYuZIZvlSChj\",\"id\":\"call_085c50532c384034913afb23\"}},\"fields\":[{\"key\":\"q0\",\"title\":\"Color\",\"description\":\"Which color do you prefer?\",\"type\":\"string\",\"options\":[{\"value\":\"red\",\"label\":\"red\",\"description\":\"Red\"},{\"value\":\"blue\",\"label\":\"blue\",\"description\":\"Blue\"}],\"custom\":true}]}]}"
+}

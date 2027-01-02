@@ -106,7 +106,11 @@ jobs:
 
 The workflow posts the summary as a comment on the pull request, uploads
 `runs.db` and the summary as the `eval-results` artifact, and returns `status`,
-`composite-score`, `total-cost` and `total-tokens` as outputs.
+`composite-score`, `total-cost` and `total-tokens` as outputs. To run both
+protocols in one pull request, call the workflow twice — once with a 1.x
+`opencode-version` and once with a 2.x one — giving the second call a
+different `artifact-name` and `post-comment: false`, so the two runs'
+artifacts and PR comments cannot collide.
 
 The `uses:` ref is pinned to a full commit SHA on purpose: this job holds your
 model key and posts PR comments, so you should know exactly which workflow
@@ -126,7 +130,9 @@ that checkout is tracked as follow-up work.
 | `model`            | `enmaas/rits/zai-org/glm-5-3`                     | Model the sessions run on, as `enmaas/<model id>`.                  |
 | `profile`          | `baseline`                                        | Config profile from [`profiles/`](profiles).                        |
 | `profiles-dir`     | none                                              | Directory searched for profiles before `profiles/`, relative to your repository. |
-| `opencode-version` | `1.18.11`                                         | OpenCode version. Keep it at the driver's SDK version (`bun.lock`). |
+| `opencode-version` | `1.18.11`                                         | OpenCode version — a 1.x pin (`1.18.11`, the driver's SDK version) or a 2.x pin (`2.6.6`, the `@opencode/client` version); the driver probes the binary and speaks either protocol. Must be a plain `x.y.z` pin; anything else fails the job. |
+| `artifact-name`    | `eval-results`                                    | Name for the uploaded artifact; must differ when one run calls this workflow twice (e.g. once per protocol). |
+| `post-comment`     | `true`                                            | Post the summary as a PR comment; set `false` on a second call, which would race the first on the shared comment marker. |
 | `timeout-minutes`  | `60`                                              | Job timeout.                                                        |
 
 The models run on EnMaaS. Pass an opencode config with an EnMaaS provider as
@@ -143,13 +149,16 @@ pull requests are compared against it.
 
 ## Run it locally
 
-You need bun, npm, the OpenCode CLI at the driver's SDK version, and an opencode
-config with an EnMaaS provider and the model you run, in
-`~/.config/opencode/opencode.json` (or under `$XDG_CONFIG_HOME`). The driver's
-server ignores `OPENCODE_CONFIG_CONTENT`.
+You need bun, npm, the OpenCode CLI (1.18.11 for the v1 protocol or 2.6.6
+for v2 — the driver probes `opencode --version` and speaks either), and an
+opencode config with an EnMaaS provider and the model you run, in
+`~/.config/opencode/opencode.json` (or under `$XDG_CONFIG_HOME`). A v1
+server ignores `OPENCODE_CONFIG_CONTENT`, so that on-disk config is how
+your provider and model reach a v1 run; a v2 server honors the variable
+alongside the on-disk config.
 
 ```bash
-npm install -g opencode-ai@1.18.11
+npm install -g @opencode/cli@2.6.6    # or opencode-ai@1.18.11 for the v1 protocol
 cd driver
 bun install
 bun run-eval.ts --fixtures ../.eval/fixtures --output ../eval-out

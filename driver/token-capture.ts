@@ -10,6 +10,12 @@
  * - `message.updated` → carries per-message token/cost with `finish` field
  *     when a model turn completes (`finish: "end-turn"` or `"tool-calls"`)
  *
+ * OpenCode 2.6.6 (the v2 wire protocol) fills the same two roles:
+ * - `session.usage.updated` → cumulative per-session totals, payload in
+ *     `data` with the session id at the top level
+ * - `session.step.ended` → per-turn tokens, cost, and finish reason, one
+ *     event per completed assistant turn
+ *
  * We track the **latest session.updated totals** for the primary session
  * (not sub-sessions), which gives us the cumulative cost and tokens
  * across all turns. For turns and tool calls, we count completed
@@ -40,6 +46,8 @@ export interface TokenData {
  *
  * Uses session.updated events for cumulative token/cost totals
  * and message.updated events with `finish` field for turn/tool counting.
+ * On the v2 protocol the counterparts are session.usage.updated and
+ * session.step.ended (see the file header).
  */
 export class TokenCapture {
   private data: TokenData = {
@@ -126,6 +134,51 @@ export class TokenCapture {
             this.data.cache_read_tokens += toNumber(info.tokens?.cache?.read)
             this.data.cache_creation_tokens += toNumber(info.tokens?.cache?.write)
           }
+        }
+        break
+      }
+
+      case "session.usage.updated": {
+        // v2's cumulative per-session totals, the analogue of v1's
+        // session.updated: the payload rides in `data` with the session
+        // id at the top level, same tokens shape.
+        const d = event?.data ?? {}
+        const sid = d.sessionID as string | undefined
+        if (!sid) break
+
+        this.sessionTotals.set(sid, {
+          cost: toNumber(d.cost),
+          input: toNumber(d.tokens?.input),
+          output: toNumber(d.tokens?.output),
+          reasoning: toNumber(d.tokens?.reasoning),
+          cacheRead: toNumber(d.tokens?.cache?.read),
+          cacheWrite: toNumber(d.tokens?.cache?.write),
+          parentID: null,
+        })
+        break
+      }
+
+      case "session.step.ended": {
+        // v2's turn completion, the analogue of v1's finished
+        // message.updated: one step ends one assistant turn, carrying
+        // the message's id, finish reason, tokens, and cost.
+        const d = event?.data ?? {}
+        const msgId = d.assistantMessageID as string | undefined
+        if (!msgId) break
+
+        this.data.turns += 1
+        if (d.finish === "tool-calls") {
+          this.data.tool_calls_count += 1
+        }
+
+        if (!this.seenMessageIds.has(msgId)) {
+          this.seenMessageIds.add(msgId)
+          this.data.cost_usd += toNumber(d.cost)
+          this.data.input_tokens += toNumber(d.tokens?.input)
+          this.data.output_tokens += toNumber(d.tokens?.output)
+          this.data.reasoning_tokens += toNumber(d.tokens?.reasoning)
+          this.data.cache_read_tokens += toNumber(d.tokens?.cache?.read)
+          this.data.cache_creation_tokens += toNumber(d.tokens?.cache?.write)
         }
         break
       }

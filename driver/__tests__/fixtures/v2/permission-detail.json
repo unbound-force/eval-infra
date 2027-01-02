@@ -1,0 +1,23 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "per_2d37d6591001a4FQC0iV6ct54T",
+   "sessionID": "ses_d2c829cfaffe0bZeNNn3Zs6UW1",
+   "action": "shell",
+   "resources": [
+    "echo permission-test-marker"
+   ],
+   "save": [
+    "echo *"
+   ],
+   "source": {
+    "type": "tool",
+    "messageID": "msg_2d37d6319001jWIV7A2Y6bHuY4",
+    "id": "call_01a2d37d655972a9adf6e764"
+   }
+  }
+ },
+ "text": "{\"data\":{\"id\":\"per_2d37d6591001a4FQC0iV6ct54T\",\"sessionID\":\"ses_d2c829cfaffe0bZeNNn3Zs6UW1\",\"action\":\"shell\",\"resources\":[\"echo permission-test-marker\"],\"save\":[\"echo *\"],\"source\":{\"type\":\"tool\",\"messageID\":\"msg_2d37d6319001jWIV7A2Y6bHuY4\",\"id\":\"call_01a2d37d655972a9adf6e764\"}}}"
+}

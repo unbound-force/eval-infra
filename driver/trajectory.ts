@@ -79,6 +79,21 @@ export interface SessionMessages {
   messages: Array<{ info: any; parts: any[] }>
 }
 
+/**
+ * How {@link collectTrajectory} reads a server: the messages and
+ * children of one session, plus the protocol major that decides
+ * which message shape `messages` returns. The v1 driver wires the
+ * SDK client behind this; a v2 transport normalizes its own.
+ */
+export interface TrajectoryReader {
+  /** Protocol major; v1 messages arrive in the v1 shape, v2 raw. */
+  readonly major: 1 | 2
+  /** Persisted messages for one session, raw per major. */
+  messages(sessionID: string): Promise<unknown[]>
+  /** Child sessions of one session. */
+  children(sessionID: string): Promise<Array<{ id: string }>>
+}
+
 // ── Extraction ───────────────────────────────────────────────
 
 /**
@@ -179,13 +194,62 @@ function toNumber(value: unknown): number {
 // ── Collection ───────────────────────────────────────────────
 
 /**
+ * Normalize v2's message shape (recorded in fixtures/v2/messages-*.json)
+ * into the v1 `{info, parts}` shape {@link extractTrajectory} reads: the
+ * message's own fields become `info` (`type` becomes `role`, the nested
+ * `model` becomes `providerID`/`modelID`), `content` becomes `parts`,
+ * and a tool part's `state.content` text array flattens into the
+ * `state.output` string v1 carried. Text, reasoning, and compaction
+ * parts already match; they pass through untouched.
+ */
+function normalizeV2Messages(raw: unknown[]): SessionMessages["messages"] {
+  return raw.map((message) => {
+    const m = (message ?? {}) as Record<string, unknown>
+    const model = (m.model ?? {}) as Record<string, unknown>
+    const content = Array.isArray(m.content) ? (m.content as unknown[]) : []
+    return {
+      info: {
+        id: m.id,
+        role: m.type,
+        agent: m.agent,
+        providerID: model.providerID,
+        modelID: model.id,
+        time: m.time,
+        cost: m.cost,
+        tokens: m.tokens,
+        finish: m.finish,
+      },
+      parts: content.map(normalizeV2Part),
+    }
+  })
+}
+
+/**
+ * Flatten one v2 content part: tool parts rename `name` to `tool` and
+ * join their `state.content` text parts into `state.output`; every
+ * other part type already matches the v1 shape.
+ */
+function normalizeV2Part(part: unknown): Record<string, unknown> {
+  const p = (part ?? {}) as Record<string, unknown>
+  if (p.type !== "tool") return p
+  const state = (p.state ?? {}) as Record<string, unknown>
+  const output = Array.isArray(state.content)
+    ? (state.content as Array<Record<string, unknown>>)
+        .filter((c) => c?.type === "text")
+        .map((c) => String(c.text ?? ""))
+        .join("")
+    : ""
+  return { ...p, tool: p.name, state: { ...state, output } }
+}
+
+/**
  * Walk the session tree rooted at sessionID and extract its trajectory.
  *
- * @param client - An @opencode-ai/sdk v2 client.
+ * @param reader - The transport's message/children reader.
  * @param sessionID - Root session of the eval run.
  */
 export async function collectTrajectory(
-  client: any,
+  reader: TrajectoryReader,
   sessionID: string,
 ): Promise<Trajectory> {
   const sessions: SessionMessages[] = []
@@ -197,11 +261,18 @@ export async function collectTrajectory(
     if (seen.has(id)) continue
     seen.add(id)
 
-    const messages = await client.session.messages({ sessionID: id })
-    sessions.push({ sessionID: id, depth, messages: messages.data ?? [] })
+    const messages = await reader.messages(id)
+    sessions.push({
+      sessionID: id,
+      depth,
+      messages:
+        reader.major === 2
+          ? normalizeV2Messages(messages)
+          : (messages as SessionMessages["messages"]),
+    })
 
-    const children = await client.session.children({ sessionID: id })
-    for (const child of children.data ?? []) {
+    const children = await reader.children(id)
+    for (const child of children ?? []) {
       queue.push({ id: child.id, depth: depth + 1 })
     }
   }

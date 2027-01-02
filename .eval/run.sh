@@ -18,7 +18,9 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-DRIVER="$ROOT/driver"
+# The driver package lives at the repo root, one level above this
+# script's .eval/ directory (fixtures and profiles are siblings here).
+DRIVER="$ROOT/../driver"
 OUT="${1:-$ROOT/out}"
 REPS="${REPS:-3}"
 

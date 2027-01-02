@@ -24,19 +24,46 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { homedir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 
-/** The package OpenCode installs into each config directory. */
+import { detectOpencodeVersion, type OpencodeVersionInfo, type Runner } from "./opencode-version.js"
+
+export type { Runner, RunResult } from "./opencode-version.js"
+
+// ── OpenCode v2 install behavior (observed on opencode-ai 2.6.6) ──
+//
+// The header above describes v1. On v2 (observed with
+// `plugins: [{ "package": "@opencode/plugin@2.6.6" }]` in
+// $XDG_CONFIG_HOME/opencode/opencode.json):
+//
+// - The plugin package is `@opencode/plugin`, not `@opencode-ai/plugin`.
+// - The install is LAZY: it fires during the location boot, about a
+//   second after the server logs "location services booted", which lands
+//   roughly 10s+ after the `server listening on` line and is
+//   network-bound (observed listening-to-install gaps of ~10s and ~62s,
+//   with one boot still booting past 120s).
+// - Installs land in the CACHE dir, never the config dir:
+//   $XDG_CACHE_HOME/opencode/npm/<spec>/<epoch-ms>/ — for a pinned spec
+//   the segment is `@opencode/plugin@2.6.6`, unpinned it is
+//   `@opencode/plugin@latest`. The epoch dir holds package.json (the
+//   resolved dependency, e.g. `{"dependencies":{"@opencode/plugin":"2.6.6"}}`),
+//   a lockfileVersion-3 package-lock.json, and node_modules/ whose
+//   npm-looking packages are @opencode/ai's own auth deps (@aws-sdk,
+//   google-auth-library, cacache) — the optional peers (@opentui,
+//   solid-js, react) are not fetched. The config dir is never touched by
+//   installs; it keeps only files that were written to it.
+// - Pinning is load-bearing: an unpinned `@opencode/plugin` resolves to
+//   the registry latest — 2.7.0 on a 2.6.6 server — while the pinned
+//   `@opencode/plugin@2.6.6` resolves to exactly 2.6.6. This is why
+//   task 5.2 installs `@opencode/plugin@<server version>`.
+// - `OPENCODE_CONFIG_CONTENT` is honored: its JSON shows up verbatim as
+//   a path-less `document` layer in GET /api/config's layer list (after
+//   the on-disk layers), and the server never writes it to disk — no
+//   config file materializes anywhere for it.
+
+/** The package OpenCode v1 installs into each config directory. */
 export const PLUGIN_PACKAGE = "@opencode-ai/plugin"
 
-/** Result of running a command. `error` is set when it could not start or timed out. */
-export interface RunResult {
-  status: number | null
-  stdout: string
-  stderr: string
-  error?: Error
-}
-
-/** Runs a command; injectable for tests. */
-export type Runner = (cmd: string, args: string[], cwd: string) => RunResult
+/** The package OpenCode v2 installs for its server (observed on 2.6.6; see the notes above). */
+export const PLUGIN_PACKAGE_V2 = "@opencode/plugin"
 
 const DEP_FIELDS = ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] as const
 
@@ -85,13 +112,16 @@ export function configDirectories(
  * Whether OpenCode would run its own install in `dir`: no
  * `node_modules`, or a dependency declared in `package.json` (or the
  * plugin package) missing from the root of `package-lock.json`.
+ *
+ * @param pluginPackage - The plugin package the running server's
+ *   version installs (v1's by default, matching OpenCode's own check).
  */
-export function needsInstall(dir: string): boolean {
+export function needsInstall(dir: string, pluginPackage: string = PLUGIN_PACKAGE): boolean {
   if (!existsSync(join(dir, "node_modules"))) return true
   const pkg = readJson(join(dir, "package.json"))
   const root = readJson(join(dir, "package-lock.json"))?.packages?.[""] ?? {}
   const locked = new Set(DEP_FIELDS.flatMap((field) => Object.keys(root[field] ?? {})))
-  const declared = [...DEP_FIELDS.flatMap((field) => Object.keys(pkg?.[field] ?? {})), PLUGIN_PACKAGE]
+  const declared = [...DEP_FIELDS.flatMap((field) => Object.keys(pkg?.[field] ?? {})), pluginPackage]
   return declared.some((name) => !locked.has(name))
 }
 
@@ -123,14 +153,37 @@ export interface PreinstallOutcome {
 export function preinstallPluginDeps(opts: PreinstallOptions): PreinstallOutcome[] {
   const run = opts.run ?? defaultRunner
   const dirs = configDirectories(opts.projectDir, opts.env ?? process.env, opts.home ?? homedir())
-  const pending = dirs.filter((dir) => needsInstall(dir))
+  // Probe with the v1 package first: when every directory is satisfied
+  // there is nothing to install and no version to know, so the probe
+  // never runs (and a satisfied tree stays probe-free).
+  const initial = dirs.filter((dir) => needsInstall(dir))
+  if (initial.length === 0) return dirs.map((dir) => ({ dir, status: "present" as const }))
+
+  let version: OpencodeVersionInfo
+  try {
+    version = detectOpencodeVersion(run, opts.projectDir)
+  } catch (err) {
+    // A version we cannot map means we cannot know which plugin
+    // package — or version — to install. Best-effort contract
+    // (DRV-FR-008): log it and let OpenCode install it itself.
+    opts.log(`Plugin dependency pre-install skipped: ${(err as Error).message}`)
+    return [
+      ...dirs.filter((dir) => !initial.includes(dir)).map((dir) => ({ dir, status: "present" as const })),
+      ...initial.map((dir) => ({ dir, status: "failed" as const })),
+    ]
+  }
+
+  // The plugin package is a property of the server's major (DRV-FR-008):
+  // v1 installs @opencode-ai/plugin, v2 installs @opencode/plugin.
+  const pluginPackage = version.major === 2 ? PLUGIN_PACKAGE_V2 : PLUGIN_PACKAGE
+  const spec = `${pluginPackage}@${version.version}`
+  // The skip check mirrors OpenCode's for the package the running
+  // server installs; re-check now that the version is known.
+  const pending = dirs.filter((dir) => needsInstall(dir, pluginPackage))
   const outcomes: PreinstallOutcome[] = dirs
     .filter((dir) => !pending.includes(dir))
     .map((dir) => ({ dir, status: "present" as const }))
   if (pending.length === 0) return outcomes
-
-  const version = opencodeVersion(run, opts.projectDir)
-  const spec = version ? `${PLUGIN_PACKAGE}@${version}` : PLUGIN_PACKAGE
 
   for (const dir of pending) {
     const started = Date.now()
@@ -162,13 +215,6 @@ export function preinstallPluginDeps(opts: PreinstallOptions): PreinstallOutcome
 }
 
 // ── Helpers ──────────────────────────────────────────────────
-
-/** OpenCode's version from `opencode --version`, or null if it is not a release version. */
-function opencodeVersion(run: Runner, cwd: string): string | null {
-  const result = run("opencode", ["--version"], cwd)
-  const version = result.status === 0 ? result.stdout.trim() : ""
-  return /^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version) ? version : null
-}
 
 function flag(value: string | undefined): boolean {
   return value?.toLowerCase() === "true" || value === "1"

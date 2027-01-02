@@ -6,7 +6,7 @@ shell commands, and other important information, read the current plan:
 ### Project Overview
 - **Type**: CLI tool + reusable GitHub Actions workflow
 - **Runtime**: TypeScript on bun
-- **Key deps**: `@opencode-ai/sdk` ^1.18.4, `better-sqlite3` ^13.0.0, `yaml` ^2.4.0
+- **Key deps**: `@opencode-ai/sdk` ^1.18.4, `@opencode/client` 2.6.6, `better-sqlite3` ^13.0.0, `yaml` ^2.4.0
 - **Storage**: SQLite (artifact-only `runs.db`), committed `baseline.json`
 
 ### Build & Test Commands

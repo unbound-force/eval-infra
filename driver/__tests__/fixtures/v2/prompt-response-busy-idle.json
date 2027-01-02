@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "msg_2d37d3386001Ex7dOwgi1AHXgD",
+   "sessionID": "ses_d2c82ccc7ffeBrA1pXzqryTOrm",
+   "time": {
+    "created": 1798844528023
+   },
+   "type": "user",
+   "payload": {
+    "text": "Reply with exactly the following text and nothing else: busy-idle-recording-ok"
+   },
+   "delivery": "steer"
+  }
+ },
+ "text": "{\"data\":{\"id\":\"msg_2d37d3386001Ex7dOwgi1AHXgD\",\"sessionID\":\"ses_d2c82ccc7ffeBrA1pXzqryTOrm\",\"time\":{\"created\":1798844528023},\"type\":\"user\",\"payload\":{\"text\":\"Reply with exactly the following text and nothing else: busy-idle-recording-ok\"},\"delivery\":\"steer\"}}"
+}

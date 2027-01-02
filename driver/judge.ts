@@ -2,8 +2,10 @@
  * LLM-as-judge quality evaluator for eval fixtures.
  *
  * Parses rubric files (YAML frontmatter + markdown criteria sections),
- * constructs a judge prompt, invokes a model via the OpenCode SDK,
- * and computes a weighted composite quality score.
+ * constructs a judge prompt, invokes a model on the judge's own server
+ * instance — started through the same version-selected path and spoken
+ * to through the same transport as the driver (DRV-FR-007) — and
+ * computes a weighted composite quality score.
  *
  * Design decisions:
  * - Single judge model call per fixture (simplicity; multi-judge with
@@ -15,6 +17,20 @@
 
 import { readFileSync } from "node:fs"
 import { parse as parseYaml } from "yaml"
+
+import {
+  bareHost,
+  defaultServerFactory,
+  inlineConfig,
+  isListening,
+  probeRunner,
+  sleep,
+  transportFor,
+  type DriverServerHandle,
+} from "./opencode-driver.ts"
+import { detectOpencodeVersion } from "./opencode-version.js"
+import { collectTrajectory } from "./trajectory.ts"
+import { withCwd } from "./workdir.ts"
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -161,15 +177,22 @@ Return ONLY a JSON object with this exact structure (no markdown fencing, no ext
 
 // ── Model invocation ─────────────────────────────────────────
 
+/** How long the judge waits for its prompt to complete. */
+const JUDGE_TIMEOUT_MS = 120_000
+
 /**
  * Call the judge model and parse the JSON response.
  *
- * Uses a single-turn, no-tools, temperature 0.0 invocation.
- * Retries once on malformed JSON per spec edge case.
+ * Runs on its own server instance (ephemeral port), started through
+ * the same version-selected factory and spoken to through the same
+ * transport as the driver, so judging works wherever the driver works
+ * (DRV-FR-007). Single-turn, no-tools invocation; the event stream —
+ * busy then idle — is the completion signal on both protocols.
+ * Retries once on malformed JSON per spec edge case (in judge()).
  *
  * @param prompt - The constructed judge prompt.
  * @param weights - Criterion weights for validation.
- * @param model - Model identifier to use for judging.
+ * @param model - Model identifier (provider/model) to judge with.
  * @returns Map of criterion name → score (0.0-1.0).
  */
 export async function callJudgeModel(
@@ -177,61 +200,109 @@ export async function callJudgeModel(
   weights: Record<string, number>,
   model: string,
 ): Promise<{ scores: Record<string, number>; reasoning: string }> {
-  // Dynamic import to avoid hard dependency when judge is not used
-  const { createOpencodeClient, createOpencodeServer } = await import("@opencode-ai/sdk/v2")
-
-  const server = await createOpencodeServer({
-    hostname: "127.0.0.1",
-    port: 0, // Let OS assign port
-    timeout: 30_000,
-  })
-
+  const projectDir = process.cwd()
+  // The protocol is a property of the binary, decided before any
+  // server starts — the same probe the driver's start() runs.
+  const version = detectOpencodeVersion(probeRunner, projectDir)
+  const server = await withCwd(projectDir, () =>
+    defaultServerFactory({
+      hostname: "127.0.0.1",
+      port: 0, // Let the OS assign the port
+      timeout: 30_000,
+      config: inlineConfig(process.env.OPENCODE_CONFIG_CONTENT),
+      major: version.major,
+    }),
+  )
   try {
-    const client = createOpencodeClient({
-      baseUrl: server.url,
-      directory: process.cwd(),
-    })
+    const transport = transportFor(server, version, projectDir)
+    await transport.health()
+    const sessionID = await transport.createSession("judge", false)
 
-    // Create a judge session
-    const sessionRes = await client.session.create({ title: "judge" })
-    if (!sessionRes.data) {
-      throw new Error(`Failed to create judge session: ${JSON.stringify(sessionRes.error)}`)
-    }
-    const sessionId = (sessionRes.data as any).id as string
+    // Subscribe before prompting: v2's prompt resolves when accepted,
+    // v1's when the reply completes, so the event stream — busy then
+    // idle — is the completion signal either way, the same rule the
+    // driver's run loop uses.
+    const sse = await transport.subscribeEvents()
 
-    // session.prompt returns once the reply is complete, with its parts.
-    // The model goes as provider/model; opencode's model IDs can contain
-    // "/" too, so only the first one splits them.
-    const slash = model.indexOf("/")
-    if (slash <= 0) throw new Error(`Judge model must be provider/model, got: ${model}`)
-    const timeoutMs = 120_000
-    const reply = await Promise.race([
-      client.session.prompt({
-        sessionID: sessionId,
-        model: { providerID: model.slice(0, slash), modelID: model.slice(slash + 1) },
-        tools: { "*": false },
-        parts: [{ type: "text", text: prompt }],
-      }),
-      new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error(`Judge timed out after ${timeoutMs / 1000}s`)), timeoutMs).unref?.(),
-      ),
-    ])
-    if (!reply.data) {
-      throw new Error(`Judge prompt failed: ${JSON.stringify(reply.error)}`)
-    }
-    const info = reply.data.info as any
-    if (info?.error) {
-      throw new Error(`Judge model error: ${JSON.stringify(info.error)}`)
-    }
-    const responseText = reply.data.parts
-      .filter((part: any) => part.type === "text" && !part.synthetic)
-      .map((part: any) => part.text as string)
-      .join("")
+    const timedOut = new Promise<never>((_, reject) =>
+      setTimeout(
+        () => reject(new Error(`Judge timed out after ${JUDGE_TIMEOUT_MS / 1000}s`)),
+        JUDGE_TIMEOUT_MS,
+      ).unref?.(),
+    )
+
+    // A failed prompt POST must fail the race fast instead of waiting
+    // out the timeout. A successful send never settles this arm: on v2
+    // the send resolves long before the reply completes, so completion
+    // stays the event stream's to report.
+    const sent = transport
+      .sendPrompt({ sessionID, text: prompt, model })
+      .then(
+        () => new Promise<never>(() => {}),
+        (err: unknown) => {
+          throw err instanceof Error ? err : new Error(String(err))
+        },
+      )
+
+    let seenBusy = false
+    const completed = (async () => {
+      for await (const raw of sse.stream) {
+        const evt = transport.normalizeEvent(raw)
+        if (!evt || (evt.sessionID && evt.sessionID !== sessionID)) continue
+        // The judge never grants: a tool needing permission is rejected
+        // so the model answers instead of hanging on an ask nothing
+        // answers (v2 has no per-prompt tools switch).
+        if (evt.kind === "permission-asked") {
+          await transport.permissionReply(sessionID, evt.requestID, "reject")
+          continue
+        }
+        if (evt.kind === "busy") {
+          seenBusy = true
+          continue
+        }
+        if (evt.kind === "idle" && seenBusy) return
+        if (evt.kind === "session-error") {
+          throw new Error(`Judge model error: ${evt.message}`)
+        }
+      }
+    })()
+
+    await Promise.race([completed, sent, timedOut])
+
+    // The reply is the session's assistant text, read from the
+    // persisted messages the same way assertions read a run.
+    const trajectory = await collectTrajectory(transport, sessionID)
+    const responseText = trajectory.text
     if (!responseText.trim()) throw new Error("Judge returned no text")
 
     return parseJudgeResponse(responseText, weights)
   } finally {
-    server.close()
+    await stopJudgeServer(server)
+  }
+}
+
+/**
+ * Stop the judge's server and free its port: close(), keep
+ * re-signalling while the port is held, and escalate to the handle's
+ * kill() at the deadline — the driver's stop() contract in miniature.
+ */
+async function stopJudgeServer(server: DriverServerHandle): Promise<void> {
+  const { hostname, port } = new URL(server.url)
+  server.close()
+  const deadline = Date.now() + 10_000
+  let next = 0
+  // Bracket-stripped like the driver's stop(): a "[::1]" hostname is
+  // URL syntax net.connect cannot resolve.
+  while (await isListening(bareHost(hostname), Number(port))) {
+    if (Date.now() >= deadline) {
+      server.kill?.()
+      return
+    }
+    if (Date.now() >= next) {
+      server.close()
+      next = Date.now() + 3_000
+    }
+    await sleep(200)
   }
 }
 

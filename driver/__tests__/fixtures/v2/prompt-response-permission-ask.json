@@ -1,0 +1,19 @@
+{
+ "status": 200,
+ "contentType": "application/json",
+ "body": {
+  "data": {
+   "id": "msg_2d37d630a001toeeMig1puL0AL",
+   "sessionID": "ses_d2c829cfaffe0bZeNNn3Zs6UW1",
+   "time": {
+    "created": 1798844539659
+   },
+   "type": "user",
+   "payload": {
+    "text": "Run this exact shell command using the shell tool and then report its output: echo permission-test-marker"
+   },
+   "delivery": "steer"
+  }
+ },
+ "text": "{\"data\":{\"id\":\"msg_2d37d630a001toeeMig1puL0AL\",\"sessionID\":\"ses_d2c829cfaffe0bZeNNn3Zs6UW1\",\"time\":{\"created\":1798844539659},\"type\":\"user\",\"payload\":{\"text\":\"Run this exact shell command using the shell tool and then report its output: echo permission-test-marker\"},\"delivery\":\"steer\"}}"
+}

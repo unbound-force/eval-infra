@@ -10,7 +10,15 @@
  */
 
 import { describe, expect, test } from "bun:test"
-import { extractTrajectory, type SessionMessages, type Trajectory } from "../trajectory.ts"
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
+import {
+  collectTrajectory,
+  extractTrajectory,
+  type SessionMessages,
+  type Trajectory,
+  type TrajectoryReader,
+} from "../trajectory.ts"
 import {
   evaluateAssertions,
   parseAssertions,
@@ -366,6 +374,131 @@ describe("evaluateAssertions", () => {
   - tool_not_called: task`, ctx({ trajectory: empty }))
     expect(a.passed).toBe(false)
     expect(b.passed).toBe(true)
+  })
+})
+
+// ── collectTrajectory on v2 ──────────────────────────────────
+
+describe("collectTrajectory on v2", () => {
+  const V2_FIXTURES = join(import.meta.dir, "fixtures/v2")
+  const PARENT_SID = "ses_d2c82bdaaffeuGvr75IudvUejm"
+  const CHILD_SID = "ses_d2c82b2deffeSsynXPYykyrUZ1"
+  const PERM_SID = "ses_d2c829cfaffe0bZeNNn3Zs6UW1"
+
+  /** One recorded v2 response body, in the order the transport requests. */
+  function recorded(name: string): unknown[] {
+    const raw = JSON.parse(readFileSync(join(V2_FIXTURES, `${name}.json`), "utf-8")) as {
+      body: { data: unknown[] }
+    }
+    // The transport lists messages with order "asc"; the recording
+    // captured the server's default (newest first), so reverse it.
+    return [...raw.body.data].reverse()
+  }
+
+  /** A v2 reader serving recorded messages and children per session. */
+  function recordedReader(
+    sessions: Record<string, { messages?: unknown[]; children?: Array<{ id: string }> }>,
+  ): TrajectoryReader {
+    return {
+      major: 2,
+      async messages(id) {
+        return sessions[id]?.messages ?? []
+      },
+      async children(id) {
+        return sessions[id]?.children ?? []
+      },
+    }
+  }
+
+  test("walks the recorded parent/child tree and attributes text and usage per session", async () => {
+    const t = await collectTrajectory(
+      recordedReader({
+        [PARENT_SID]: {
+          messages: recorded("messages-parent"),
+          children: [{ id: CHILD_SID }],
+        },
+        [CHILD_SID]: { messages: recorded("messages-child") },
+      }),
+      PARENT_SID,
+    )
+
+    // The tree: two sessions, root first, no tool parts in the
+    // recorded parent/child run.
+    expect(t.sessionCount).toBe(2)
+    expect(t.text).toBe("parent-ok")
+    expect(t.toolCalls).toEqual([])
+
+    // Usage summed over every assistant message in the tree,
+    // hand-computed from the recorded tokens.
+    expect(t.usage.turns).toBe(3)
+    expect(t.usage.input_tokens).toBe(62)
+    expect(t.usage.output_tokens).toBe(10)
+    expect(t.usage.reasoning_tokens).toBe(32)
+    expect(t.usage.cache_read_tokens).toBe(13312)
+    expect(t.usage.cache_creation_tokens).toBe(0)
+    expect(t.usage.cost_usd).toBeCloseTo(0.00029774, 9)
+    expect(t.usage.tool_calls_count).toBe(0)
+
+    const [root, child] = t.sessions
+    expect(root).toMatchObject({
+      sessionID: PARENT_SID,
+      depth: 0,
+      agent: "build",
+      model: "opencode/deepseek-v4.1-flash-fast",
+      turns: 2,
+      input_tokens: 31,
+      output_tokens: 5,
+      reasoning_tokens: 17,
+      cache_read_tokens: 6656,
+      text_chars: 9,
+      compactions: 0,
+      started: expect.any(Number),
+      finished: expect.any(Number),
+    })
+    // The parent session's last assistant message is the aborted
+    // first prompt (no finish), so the recorded finish is "".
+    expect(root.last_finish).toBe("")
+    expect(child).toMatchObject({
+      sessionID: CHILD_SID,
+      depth: 1,
+      agent: "build",
+      turns: 1,
+      input_tokens: 31,
+      output_tokens: 5,
+      reasoning_tokens: 15,
+      cache_read_tokens: 6656,
+      text_chars: 8,
+      last_finish: "stop",
+      started: expect.any(Number),
+      finished: expect.any(Number),
+    })
+  })
+
+  test("normalizes the recorded tool part into the v1 tool-call shape", async () => {
+    const t = await collectTrajectory(
+      recordedReader({ [PERM_SID]: { messages: recorded("messages-permission-ask") } }),
+      PERM_SID,
+    )
+
+    expect(t.toolCalls).toEqual([
+      {
+        sessionID: PERM_SID,
+        depth: 0,
+        tool: "shell",
+        status: "completed",
+        input: { command: "echo permission-test-marker" },
+        output: "permission-test-marker\n",
+        metadata: { status: "completed", truncated: false, exit: 0 },
+      },
+    ])
+    // The turn that ended in tool calls counts, and the final
+    // assistant message carries the recorded stop finish.
+    expect(t.usage.tool_calls_count).toBe(1)
+    expect(t.usage.turns).toBe(2)
+    expect(t.usage.input_tokens).toBe(1235)
+    expect(t.usage.cost_usd).toBeCloseTo(0.00121246, 8)
+    expect(t.sessions[0].last_finish).toBe("stop")
+    expect(t.text).toContain("permission-test-marker")
   })
 })
 

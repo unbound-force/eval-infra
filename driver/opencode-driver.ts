@@ -842,7 +842,9 @@ export function v2Transport(baseUrl: string, password: string): DriverTransport 
       const all: unknown[] = []
       let cursor: string | undefined
       do {
-        const res = await client.message.list({ sessionID, order: "asc", ...(cursor ? { cursor } : {}) })
+        // `order` goes on the first page only: the cursor carries it, and
+        // v2 answers 400 InvalidCursorError when the two are combined.
+        const res = await client.message.list({ sessionID, ...(cursor ? { cursor } : { order: "asc" as const }) })
         all.push(...(res.data ?? []))
         cursor = res.cursor?.next ?? undefined
       } while (cursor)

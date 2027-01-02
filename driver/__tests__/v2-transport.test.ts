@@ -9,7 +9,8 @@
  * stream bypass must not mask it), the empty 2xx body a void route
  * can return, basic auth, and the untouched pass-through of JSON and
  * 204 responses — with the server password never appearing in any
- * error.
+ * error — and cursor paging under the real server's rule that a
+ * cursor cannot be combined with an order.
  *
  * The failure bodies mirror the recorded shapes in
  * driver/__tests__/fixtures/v2/ (old-path-*.json,
@@ -152,5 +153,62 @@ describe("v2 transport response validation", () => {
     expect(msg).toContain("GET /api/event")
     expect(msg).toContain("401")
     expect(msg).not.toContain(PASSWORD)
+  })
+})
+
+describe("v2 transport paging", () => {
+  let server: ReturnType<typeof Bun.serve> | undefined
+  let queries: string[] = []
+
+  afterEach(() => {
+    server?.stop(true)
+    server = undefined
+    queries = []
+  })
+
+  /**
+   * Serve the pages at one path, the way 2.6.6 does: every page that
+   * holds data names a next cursor, so the last page is an empty one,
+   * and a cursor sent together with an order is a 400.
+   */
+  function servePages(path: string, pages: unknown[][]): string {
+    server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: (req) => {
+        const url = new URL(req.url)
+        if (url.pathname !== path) return new Response("not found", { status: 404 })
+        queries.push(url.search)
+        const cursor = url.searchParams.get("cursor")
+        if (cursor && url.searchParams.has("order")) {
+          return Response.json(
+            { _tag: "InvalidCursorError", message: "Cursor cannot be combined with order" },
+            { status: 400 },
+          )
+        }
+        const index = cursor ? Number(cursor.replace("page-", "")) : 0
+        const data = pages[index] ?? []
+        return Response.json({ data, cursor: data.length > 0 ? { next: `page-${index + 1}` } : {} })
+      },
+    })
+    return `http://127.0.0.1:${server.port}`
+  }
+
+  test("messages asks for ascending order once, then follows cursors alone", async () => {
+    const baseUrl = servePages("/api/session/ses_1/message", [[{ id: "msg_1" }, { id: "msg_2" }], [{ id: "msg_3" }]])
+
+    const messages = await v2Transport(baseUrl, PASSWORD).messages("ses_1")
+
+    expect(messages).toEqual([{ id: "msg_1" }, { id: "msg_2" }, { id: "msg_3" }])
+    expect(queries).toEqual(["?order=asc", "?cursor=page-1", "?cursor=page-2"])
+  })
+
+  test("children collects every page", async () => {
+    const baseUrl = servePages("/api/session", [[{ id: "ses_a" }], [{ id: "ses_b" }]])
+
+    const children = await v2Transport(baseUrl, PASSWORD).children("ses_1")
+
+    expect(children).toEqual([{ id: "ses_a" }, { id: "ses_b" }])
+    expect(queries).toHaveLength(3)
   })
 })
